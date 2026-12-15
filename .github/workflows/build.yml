@@ -256,7 +256,7 @@ jobs:
               const file = e.target.files[0];
               try {
                 if (file.size > 1024 * 1024) throw new Error('Файл больше 1 МБ');
-                const allowed = /.(txt|md|csv|json|js|py|html|css|xml|log)$/i.test(file.name);
+                const allowed = ['.txt','.md','.csv','.json','.js','.py','.html','.css','.xml','.log'].some(ext => file.name.toLowerCase().endsWith(ext));
                 if (!allowed && !file.type.startsWith('text/')) throw new Error('Пока поддерживаются текстовые файлы: TXT, MD, CSV, JSON, JS, PY, HTML, CSS, XML и LOG.');
                 const content = (await file.text()).slice(0, 7000);
                 location.hash = 'chat';
