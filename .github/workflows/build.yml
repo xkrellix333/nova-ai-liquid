@@ -314,6 +314,15 @@ jobs:
         run: python3 scripts/add-openrouter-stats.py
       - name: Add account sync, Google login and cleaner UI
         run: python3 scripts/enhance-nova-account.py
+      - name: Fix NOVA startup, Google account chooser and star branding
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/fix-nova-launch-google-star.py
+          node --check "$(find source -name boot.js -print -quit)"
+          node --check "$(find source -name app.js -print -quit)"
+          test -s "$(find source -name index.html -print -quit)"
+          grep -q "nova-star-auth-fix" "$(find source -name index.html -print -quit)"
       - name: Create NOVA vector launcher icon
         shell: bash
         run: |
@@ -434,15 +443,6 @@ jobs:
           EOF
       - name: Add native voice and Google sign-in bridge
         run: python3 scripts/patch-native-wrapper.py
-      - name: Fix NOVA startup, Google account chooser and star branding
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 scripts/fix-nova-launch-google-star.py
-          node --check "$(find source -name boot.js -print -quit)"
-          node --check "$(find source -name app.js -print -quit)"
-          test -s web-wrapper/app/src/main/assets/index.html
-          grep -q "nova-star-auth-fix" web-wrapper/app/src/main/assets/index.html
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
