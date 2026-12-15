@@ -1,0 +1,105 @@
+name: NOVA AI Android Builder
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    name: Build NOVA AI APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Validate and extract project
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s input.zip || { echo '::error::input.zip is missing'; exit 1; }
+          unzip -tq input.zip
+          mkdir -p source
+          unzip -q input.zip -d source
+      - name: Find HTML app
+        id: detect
+        shell: bash
+        run: |
+          set -euo pipefail
+          HTML="$(find source -type f -iname index.html -print -quit)"
+          test -n "$HTML" || { echo '::error::No index.html found in input.zip'; exit 1; }
+          echo "html_dir=$(dirname "$HTML")" >> "$GITHUB_OUTPUT"
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - name: Prepare WebView wrapper
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p web-wrapper/app/src/main/assets web-wrapper/app/src/main/java/com/xkrellix/nova
+          cp -a "${{ steps.detect.outputs.html_dir }}/." web-wrapper/app/src/main/assets/
+          cat > web-wrapper/settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = 'NOVA-AI'
+          include ':app'
+          EOF
+          cat > web-wrapper/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.3' apply false }
+          EOF
+          cat > web-wrapper/gradle.properties <<'EOF'
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          EOF
+          cat > web-wrapper/app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+          android { namespace 'com.xkrellix.nova'; compileSdk 35; defaultConfig { applicationId 'com.xkrellix.nova'; minSdk 23; targetSdk 35; versionCode 1; versionName '1.0' } }
+          EOF
+          cat > web-wrapper/app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="NOVA AI">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > web-wrapper/app/src/main/java/com/xkrellix/nova/MainActivity.java <<'EOF'
+          package com.xkrellix.nova;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          import android.webkit.WebSettings;
+          import android.webkit.WebViewClient;
+          public class MainActivity extends Activity {
+            @Override public void onCreate(Bundle state) {
+              super.onCreate(state);
+              WebView web = new WebView(this);
+              WebSettings settings = web.getSettings();
+              settings.setJavaScriptEnabled(true);
+              settings.setDomStorageEnabled(true);
+              web.setWebViewClient(new WebViewClient());
+              web.loadUrl("file:///android_asset/index.html");
+              setContentView(web);
+            }
+          }
+          EOF
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build APK
+        working-directory: web-wrapper
+        run: gradle --no-daemon --stacktrace assembleDebug
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-AI-APK
+          path: web-wrapper/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
