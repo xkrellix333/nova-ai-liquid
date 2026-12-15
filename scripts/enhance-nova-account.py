@@ -8,7 +8,7 @@ if "data-google-login" not in b:
     b=b.replace('<button type="button">Забыли пароль?</button>',
       '<button type="button" data-google-login>Войти через Google</button><button type="button">Забыли пароль?</button>',1)
     anchor="    const back = encodeURIComponent(location.origin + location.pathname);"
-    insert="""    const back = encodeURIComponent('novaai://auth-callback');
+    insert="""    const back = encodeURIComponent(window.NovaAuth ? 'novaai://auth-callback' : (location.origin + location.pathname));
     f.querySelector('[data-google-login]').onclick = () => {
       const url = URL_ + '/auth/v1/authorize?provider=google&redirect_to=' + back;
       if (window.NovaAuth?.open) window.NovaAuth.open(url); else location.href = url;
