@@ -374,7 +374,18 @@ jobs:
           android {
             namespace 'com.xkrellix.nova'
             compileSdk 35
-            defaultConfig { applicationId 'com.xkrellix.nova'; minSdk 23; targetSdk 35; versionCode 5; versionName '1.4' }
+            defaultConfig { applicationId 'com.xkrellix.nova'; minSdk 23; targetSdk 35; versionCode 6; versionName '1.5' }
+            signingConfigs {
+              stable {
+                storeFile file(System.getenv('NOVA_KEYSTORE_PATH') ?: 'nova-upload.jks')
+                storePassword System.getenv('NOVA_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('NOVA_KEY_ALIAS')
+                keyPassword System.getenv('NOVA_KEY_PASSWORD')
+              }
+            }
+            buildTypes {
+              debug { signingConfig signingConfigs.stable }
+            }
           }
           dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
           EOF
@@ -433,9 +444,26 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Restore permanent APK signing key
+        shell: bash
+        env:
+          NOVA_KEYSTORE_BASE64: ${{ secrets.NOVA_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          test -n "$NOVA_KEYSTORE_BASE64" || { echo "::error::Add NOVA_KEYSTORE_BASE64 in GitHub Actions secrets"; exit 1; }
+          echo "$NOVA_KEYSTORE_BASE64" | base64 --decode > web-wrapper/nova-upload.jks
+          echo "NOVA_KEYSTORE_PATH=$GITHUB_WORKSPACE/web-wrapper/nova-upload.jks" >> "$GITHUB_ENV"
       - name: Build APK
         working-directory: web-wrapper
-        run: gradle --no-daemon --stacktrace assembleDebug
+        env:
+          NOVA_KEYSTORE_PASSWORD: ${{ secrets.NOVA_KEYSTORE_PASSWORD }}
+          NOVA_KEY_ALIAS: ${{ secrets.NOVA_KEY_ALIAS }}
+          NOVA_KEY_PASSWORD: ${{ secrets.NOVA_KEY_PASSWORD }}
+        run: |
+          test -n "$NOVA_KEYSTORE_PASSWORD"
+          test -n "$NOVA_KEY_ALIAS"
+          test -n "$NOVA_KEY_PASSWORD"
+          gradle --no-daemon --stacktrace assembleDebug
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
