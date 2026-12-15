@@ -28,6 +28,7 @@ login=r'''function login() {
     f.addEventListener('submit',e=>e.preventDefault());
   });
 }'''
+login=login.replace(r'\`','`')
 b=b[:start]+login+b[end:]
 ss=b.find("function screen(html) {"); se=b.find("\nfunction login()",ss)
 if ss<0 or se<0: raise SystemExit("screen() not found")
@@ -37,6 +38,7 @@ screen=r'''function screen(html) {
   document.body.append(el);
   return {el,f:el.querySelector('form'),say:t=>el.querySelector('[role=status]').textContent=t};
 }'''
+screen=screen.replace(r'\`','`').replace(r'\${html}','${html}')
 b=b[:ss]+screen+b[se:]
 legacy=b.find("\nconst out = document.createElement('button');")
 if legacy>=0:
@@ -76,7 +78,7 @@ style=r'''
 .nova-auth-card{width:min(360px,100%);display:grid;gap:15px;padding:28px 22px;border-radius:28px;border:1px solid rgba(255,255,255,.16);background:linear-gradient(145deg,rgba(35,38,67,.94),rgba(13,15,31,.96));box-shadow:0 24px 80px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.12);color:#fff}
 .nova-auth-status{min-height:1.2em;margin:0;text-align:center;color:#ffb4bd;font-size:13px}
 .nova-auth-star{font-size:56px;line-height:1;text-align:center;color:#dffcff;text-shadow:0 0 12px #9eeeff,0 0 34px #8b5cf6;animation:novaAuthStar 3.4s ease-in-out infinite}
-.nova-google-button{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:15px;border-radius:17px;border:1px solid rgba(255,255,255,.2);background:linear-gradient(120deg,rgba(139,92,246,.34),rgba(34,211,238,.16));color:#fff;font:600 15px inherit;box-shadow:inset 0 1px rgba(255,255,255,.2),0 8px 24px rgba(0,0,0,.2)}
+.nova-google-button{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:15px;border-radius:17px;border:1px solid rgba(255,255,255,.2);background:linear-gradient(120deg,rgba(139,92,246,.34),rgba(34,211,238,.16));color:#fff;font-family:inherit;font-size:15px;font-weight:600;box-shadow:inset 0 1px rgba(255,255,255,.2),0 8px 24px rgba(0,0,0,.2)}
 .nova-google-button:disabled{opacity:.65}
 .nova-google-g{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#fff;color:#4285f4;font:bold 17px Arial,sans-serif}
 @keyframes novaAuthStar{0%,100%{transform:scale(.94) rotate(-5deg)}50%{transform:scale(1.06) rotate(5deg)}}
