@@ -81,11 +81,17 @@ jobs:
           EOF
           cat > web-wrapper/app/build.gradle <<'EOF'
           plugins { id 'com.android.application' }
-          android { namespace 'com.xkrellix.nova'; compileSdk 35; defaultConfig { applicationId 'com.xkrellix.nova'; minSdk 23; targetSdk 35; versionCode 1; versionName '1.0' } }
+          android {
+            namespace 'com.xkrellix.nova'
+            compileSdk 35
+            defaultConfig { applicationId 'com.xkrellix.nova'; minSdk 23; targetSdk 35; versionCode 2; versionName '1.1' }
+          }
+          dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
           EOF
           cat > web-wrapper/app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-            <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="NOVA AI">
+            <uses-permission android:name="android.permission.INTERNET" />
+            <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="NOVA AI" android:usesCleartextTraffic="false">
               <activity android:name=".MainActivity" android:exported="true">
                 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
               </activity>
@@ -94,21 +100,42 @@ jobs:
           EOF
           cat > web-wrapper/app/src/main/java/com/xkrellix/nova/MainActivity.java <<'EOF'
           package com.xkrellix.nova;
+
           import android.app.Activity;
           import android.os.Bundle;
           import android.webkit.WebView;
           import android.webkit.WebSettings;
-          import android.webkit.WebViewClient;
+          import androidx.webkit.WebViewAssetLoader;
+          import androidx.webkit.WebViewClientCompat;
+
           public class MainActivity extends Activity {
+            private WebView web;
+
             @Override public void onCreate(Bundle state) {
               super.onCreate(state);
-              WebView web = new WebView(this);
+              web = new WebView(this);
               WebSettings settings = web.getSettings();
               settings.setJavaScriptEnabled(true);
               settings.setDomStorageEnabled(true);
-              web.setWebViewClient(new WebViewClient());
-              web.loadUrl("file:///android_asset/index.html");
+              settings.setAllowFileAccess(false);
+              settings.setAllowContentAccess(false);
+              settings.setDatabaseEnabled(true);
+              WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
+              web.setWebViewClient(new WebViewClientCompat() {
+                @Override public android.webkit.WebResourceResponse shouldInterceptRequest(
+                    WebView view, android.webkit.WebResourceRequest request) {
+                  return loader.shouldInterceptRequest(request.getUrl());
+                }
+              });
               setContentView(web);
+              web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+            }
+
+            @Override public void onBackPressed() {
+              if (web != null && web.canGoBack()) web.goBack();
+              else super.onBackPressed();
             }
           }
           EOF
