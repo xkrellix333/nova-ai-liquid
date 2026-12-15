@@ -31,6 +31,18 @@ jobs:
           HTML="$(find source -type f -iname index.html -print -quit)"
           test -n "$HTML" || { echo '::error::No index.html found in input.zip'; exit 1; }
           echo "html_dir=$(dirname "$HTML")" >> "$GITHUB_OUTPUT"
+      - name: Diagnose startup code
+        shell: bash
+        run: |
+          set -euo pipefail
+          HTML_DIR="$(find source -type f -iname index.html -print -quit | xargs dirname)"
+          echo '===== INDEX.HTML ====='
+          sed -n '1,260p' "$HTML_DIR/index.html"
+          for file in "$HTML_DIR"/js/*.js; do
+            echo "===== $file ====="
+            node --check "$file"
+            sed -n '1,260p' "$file"
+          done
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
