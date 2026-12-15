@@ -312,6 +312,8 @@ jobs:
           node --check "$(find source -name settings.js -print -quit)"
       - name: Add OpenRouter usage dashboard
         run: python3 scripts/add-openrouter-stats.py
+      - name: Add account sync, Google login and cleaner UI
+        run: python3 scripts/enhance-nova-account.py
       - name: Create NOVA vector launcher icon
         shell: bash
         run: |
@@ -374,7 +376,7 @@ jobs:
           android {
             namespace 'com.xkrellix.nova'
             compileSdk 35
-            defaultConfig { applicationId 'com.xkrellix.nova'; minSdk 23; targetSdk 35; versionCode 6; versionName '1.5' }
+            defaultConfig { applicationId 'com.xkrellix.nova'; minSdk 23; targetSdk 35; versionCode 7; versionName '1.6' }
             signingConfigs {
               stable {
                 storeFile file(System.getenv('NOVA_KEYSTORE_PATH') ?: 'nova-upload.jks')
@@ -440,6 +442,8 @@ jobs:
             }
           }
           EOF
+      - name: Add native voice and Google sign-in bridge
+        run: python3 scripts/patch-native-wrapper.py
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
