@@ -43,6 +43,87 @@ jobs:
             node --check "$file"
             sed -n '1,260p' "$file"
           done
+      - name: Connect OpenRouter provider
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("source")
+          boot = next(root.rglob("boot.js"))
+          settings = next(root.rglob("settings.js"))
+          b = boot.read_text()
+          old = """  const r = await fetch(`${API_URL}/api/${path}`, { method: 'POST', signal,
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await token()}` }, body: JSON.stringify(payload) });
+            if (!r.ok) throw new Error((await r.json().catch(() => null))?.error?.message || `Сервер: ${r.status}`);
+            const reader = r.body.getReader(), dec = new TextDecoder();
+            for (;;) { const { done, value } = await reader.read(); if (done) break; const chunk = dec.decode(value, { stream: true }); if (chunk) yield chunk; }
+            const tail = dec.decode(); if (tail) yield tail;"""
+          new = """  const { getSetting } = await import('./settings.js');
+            const apiKey = getSetting('openrouterKey');
+            if (!apiKey) throw new Error('Добавьте OpenRouter API-ключ в Настройках.');
+            if (path === 'vision' && media?.type === 'application/pdf') throw new Error('Для этой версии подключите PDF как текстовый файл.');
+            const content = path === 'vision'
+              ? [{ type: 'text', text: text || 'Что изображено на фото?' }, { type: 'image_url', image_url: { url: `data:${payload.image.mimeType};base64,${payload.image.data}` } }]
+              : payload.messages.map(m => ({ role: m.role, content: m.content }));
+            const request = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+              method: 'POST', signal,
+              headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'HTTP-Referer': 'https://github.com/xkrellix333/nova-ai-liquid', 'X-Title': 'NOVA AI' },
+              body: JSON.stringify({ model: 'openrouter/free', messages: path === 'vision' ? [{ role: 'user', content }] : content, stream: true })
+            });
+            if (!request.ok) {
+              const err = await request.json().catch(() => ({}));
+              throw new Error(err.error?.message || `OpenRouter: ${request.status}`);
+            }
+            const reader = request.body.getReader(), decoder = new TextDecoder();
+            let buffer = '';
+            for (;;) {
+              const { done, value } = await reader.read();
+              buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+              const lines = buffer.split('\\n'); buffer = lines.pop() || '';
+              for (const line of lines) {
+                const v = line.trim();
+                if (!v.startsWith('data:')) continue;
+                const data = v.slice(5).trim();
+                if (data === '[DONE]') return;
+                try { const part = JSON.parse(data).choices?.[0]?.delta?.content; if (typeof part === 'string' && part) yield part; } catch {}
+              }
+              if (done) break;
+            }"""
+          if old not in b:
+              raise SystemExit("Could not locate existing provider fetch block; aborting without modifying sources.")
+          b = b.replace(old, new, 1)
+          boot.write_text(b)
+          s = settings.read_text()
+          s = s.replace("import { put, getAll, clear, STORES } from './database.js';", "import { put, getAll, clear, STORES } from './database.js';")
+          old_card = """    h('div', { class: 'card row-card' }, h('span', { class: 'grow' }, h('b', {}, 'Модель и API-ключ'), h('small', {}, 'Подключение ИИ — в Фазе 2. Ключи не хранятся в приложении.')), h('span', { class: 'badge' }, 'Скоро')),"""
+          new_card = """    (() => {
+              const field = h('input', { class: 'in', type: 'password', placeholder: 'Вставьте OpenRouter API-ключ', autocomplete: 'off', spellcheck: 'false' });
+              const status = h('small', {}, 'Ключ хранится только в локальной базе этого устройства и не публикуется в GitHub.');
+              const save = h('button', { class: 'btn primary', onclick: async () => {
+                const value = field.value.trim();
+                if (!value.startsWith('sk-or-')) { toast('Проверьте формат ключа', 'error'); return; }
+                await put('settings', { key: 'openrouterKey', value });
+                cache.openrouterKey = value; field.value = ''; status.textContent = 'Ключ сохранён на этом устройстве.';
+                toast('OpenRouter подключён');
+              } }, 'Сохранить ключ');
+              const clearKey = h('button', { class: 'btn ghost', onclick: async () => {
+                await put('settings', { key: 'openrouterKey', value: '' }); cache.openrouterKey = '';
+                field.value = ''; status.textContent = 'Ключ удалён с устройства.'; toast('Ключ удалён');
+              } }, 'Удалить ключ');
+              return h('div', { class: 'card' }, h('b', {}, 'OpenRouter · ИИ-провайдер'),
+                h('small', {}, 'Используется бесплатный маршрутизатор моделей OpenRouter.'),
+                field, h('div', { class: 'row' }, save, clearKey), status);
+            })(),"""
+          if old_card not in s:
+              raise SystemExit("Could not locate API settings placeholder; aborting without modifying sources.")
+          s = s.replace(old_card, new_card, 1)
+          settings.write_text(s)
+          print("OpenRouter provider and local key settings injected.")
+          PY
+          node --check "$(find source -name boot.js -print -quit)"
+          node --check "$(find source -name settings.js -print -quit)"
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -84,7 +165,7 @@ jobs:
           android {
             namespace 'com.xkrellix.nova'
             compileSdk 35
-            defaultConfig { applicationId 'com.xkrellix.nova'; minSdk 23; targetSdk 35; versionCode 2; versionName '1.1' }
+            defaultConfig { applicationId 'com.xkrellix.nova'; minSdk 23; targetSdk 35; versionCode 3; versionName '1.2' }
           }
           dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
           EOF
