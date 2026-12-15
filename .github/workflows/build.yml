@@ -70,7 +70,7 @@ jobs:
             const request = await fetch('https://openrouter.ai/api/v1/chat/completions', {
               method: 'POST', signal,
               headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'HTTP-Referer': 'https://github.com/xkrellix333/nova-ai-liquid', 'X-Title': 'NOVA AI' },
-              body: JSON.stringify({ model: 'openrouter/free', messages: path === 'vision' ? [{ role: 'user', content }] : content, stream: true })
+              body: JSON.stringify({ model: 'openrouter/free', messages: [{ role: 'system', content: `Ты — NOVA AI, точный и доброжелательный помощник. Если пользователь обращается с учебным заданием, работай как сильный школьный репетитор: сначала внимательно разбери полное условие и все данные; решай на уровне класса пользователя; отвечай на языке задания; выполняй каждый пункт; проверяй вычисления, факты, орфографию и единицы измерения перед ответом. Для задач показывай понятное решение и итог. Для геометрии называй основания каждого вывода и не пропускай доказательства. Для языковых упражнений сохраняй исходные слова и формулировки, не додумывай отсутствующий текст. Если пользователь указывает учебник, страницу или номер упражнения, не выдумывай содержание страницы: попроси фото/текст, если его нет в диалоге. Никогда не придумывай цитаты, номера страниц, источники или ответы. Если данных недостаточно или изображение неразборчиво, прямо укажи, что именно нужно уточнить. В конце тихо перепроверь полноту и правильность. Для обычных несвязанных с учёбой запросов отвечай как универсальный ассистент. Пиши ясно, без лишней воды.` }, ...(path === 'vision' ? [{ role: 'user', content }] : content)], stream: true })
             });
             if (!request.ok) {
               const err = await request.json().catch(() => ({}));
@@ -376,7 +376,7 @@ jobs:
           android {
             namespace 'com.xkrellix.nova'
             compileSdk 35
-            defaultConfig { applicationId 'com.xkrellix.nova'; minSdk 23; targetSdk 35; versionCode 7; versionName '1.6' }
+            defaultConfig { applicationId 'com.xkrellix.nova'; minSdk 23; targetSdk 35; versionCode 8; versionName '1.7' }
             // Android's standard debug signing is used; no private keystore or secrets required.
           }
           dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
