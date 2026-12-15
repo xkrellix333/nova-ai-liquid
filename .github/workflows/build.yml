@@ -434,6 +434,15 @@ jobs:
           EOF
       - name: Add native voice and Google sign-in bridge
         run: python3 scripts/patch-native-wrapper.py
+      - name: Fix NOVA startup, Google account chooser and star branding
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/fix-nova-launch-google-star.py
+          node --check "$(find source -name boot.js -print -quit)"
+          node --check "$(find source -name app.js -print -quit)"
+          test -s web-wrapper/app/src/main/assets/index.html
+          grep -q "nova-star-auth-fix" web-wrapper/app/src/main/assets/index.html
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
