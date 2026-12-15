@@ -14,6 +14,8 @@ import android.speech.RecognizerIntent;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.webkit.WebSettings;
+import android.webkit.WebChromeClient;
+import android.webkit.ValueCallback;
 import android.net.Uri;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewClientCompat;
@@ -23,6 +25,8 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
   private static final int VOICE_REQ = 412;
+  private static final int FILE_REQ = 413;
+  private ValueCallback<Uri[]> fileCallback;
   private static final String APP_URL = "https://appassets.androidplatform.net/assets/index.html";
   private WebView web;
   private String pendingFragment = "";
@@ -61,12 +65,22 @@ public class MainActivity extends Activity {
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true);
     settings.setAllowFileAccess(false);
-    settings.setAllowContentAccess(false);
+    settings.setAllowContentAccess(true);
     settings.setDatabaseEnabled(true);
     web.addJavascriptInterface(new NovaVoiceBridge(), "NovaVoice");
     web.addJavascriptInterface(new NovaAuthBridge(), "NovaAuth");
     WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
       .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
+    web.setWebChromeClient(new WebChromeClient() {
+      @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+        if (fileCallback != null) fileCallback.onReceiveValue(null);
+        fileCallback = callback;
+        Intent intent = params.createIntent();
+        try { startActivityForResult(intent, FILE_REQ); }
+        catch (Exception e) { fileCallback = null; callback.onReceiveValue(null); return false; }
+        return true;
+      }
+    });
     web.setWebViewClient(new WebViewClientCompat() {
       @Override public android.webkit.WebResourceResponse shouldInterceptRequest(
           WebView view, android.webkit.WebResourceRequest request) {
@@ -99,6 +113,13 @@ public class MainActivity extends Activity {
 
   @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     super.onActivityResult(requestCode, resultCode, data);
+    if (requestCode == FILE_REQ) {
+      if (fileCallback != null) {
+        Uri[] result = (resultCode == RESULT_OK && data != null && data.getData() != null) ? new Uri[]{data.getData()} : null;
+        fileCallback.onReceiveValue(result); fileCallback = null;
+      }
+      return;
+    }
     if (requestCode == VOICE_REQ && resultCode == RESULT_OK && data != null && web != null) {
       ArrayList<String> results = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
       if (results != null && !results.isEmpty()) {
