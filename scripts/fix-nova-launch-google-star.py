@@ -16,8 +16,7 @@ login=r'''function login() {
       </button>
       <small style="text-align:center;color:#858ba8;line-height:1.5">Выберите свой Google-аккаунт в открывшемся окне.</small>\`);
     const redirect='novaai://auth-callback';
-    const query=encodeURIComponent('prompt=select_account');
-    const url=URL_+'/auth/v1/authorize?provider=google&redirect_to='+encodeURIComponent(redirect)+'&query_params='+query;
+    const url=URL_+'/auth/v1/authorize?provider=google&redirect_to='+encodeURIComponent(redirect)+'&prompt=select_account';
     const button=f.querySelector('[data-google-login]');
     button.onclick=()=>{
       button.disabled=true;
