@@ -323,6 +323,8 @@ jobs:
           node --check "$(find source -name app.js -print -quit)"
           test -s "$(find source -name index.html -print -quit)"
           grep -q "nova-auth-glass-fix" "$(find source -name index.html -print -quit)"
+          node --check /tmp/nova-startup-guard.js
+          ! grep -Fq '\nwindow.addEventListener' "$(find source -name index.html -print -quit)"
       - name: Create NOVA typographic launcher icon
         shell: bash
         run: |
