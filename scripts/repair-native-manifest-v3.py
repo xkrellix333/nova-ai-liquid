@@ -23,7 +23,7 @@ if 'android:scheme="novaai"' not in m:
 ET.fromstring(m)
 manifest.write_text(m,encoding="utf-8")
 s=java.read_text(encoding="utf-8")
-if "pendingQuery" not in s or "uri.getQuery()" not in s:
+if "pendingQuery" not in s or "uri.getEncodedQuery()" not in s:
     raise SystemExit("Android OAuth callback forwarding is missing.")
 if "FileChooserParams.parseResult(resultCode, data)" not in s:
     raise SystemExit("Android file chooser result handling is missing.")
