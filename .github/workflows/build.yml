@@ -325,6 +325,15 @@ jobs:
           grep -q "nova-auth-glass-fix" "$(find source -name index.html -print -quit)"
           node --check /tmp/nova-startup-guard.js
           ! grep -Fq '\nwindow.addEventListener' "$(find source -name index.html -print -quit)"
+          BOOT="$(find source -name boot.js -print -quit)"
+          APP="$(find source -name app.js -print -quit)"
+          # Validate every runtime module after all source patches, not only the startup files.
+          find source -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do node --check "$file"; done
+          grep -Fq "f.querySelector('[data-google-login]').onclick" "$BOOT"
+          grep -Fq "f.querySelector('[data-forgot-password]').onclick" "$BOOT"
+          ! grep -Fq "f.querySelector('button[type=button]').onclick" "$BOOT"
+          grep -Fq "import { $, $, toast, h } from './ui.js';" "$APP"
+
       - name: Create NOVA typographic launcher icon
         shell: bash
         run: |
