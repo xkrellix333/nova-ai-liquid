@@ -27,9 +27,27 @@ new = """    const back = encodeURIComponent(window.NovaAuth ? 'novaai://auth-ca
     };"""
 if old in b:
     b = b.replace(old, new, 1)
+# Separate Google sign-in from password recovery: never bind by button order.
+forgot_markup = '<button type="button">Забыли пароль?</button>'
+if forgot_markup in b:
+    b = b.replace(forgot_markup, '<button type="button" data-forgot-password>Забыли пароль?</button>', 1)
+old_recovery_handler = "f.querySelector('button[type=button]').onclick = async () => {"
+if old_recovery_handler in b:
+    b = b.replace(old_recovery_handler, "f.querySelector('[data-forgot-password]').onclick = async () => {", 1)
+if "f.querySelector('[data-forgot-password]').onclick" not in b:
+    raise SystemExit("Password recovery handler is not bound to its own button.")
+if "f.querySelector('[data-google-login]').onclick" not in b:
+    raise SystemExit("Google sign-in handler is missing.")
 boot.write_text(b)
 
 a = app.read_text()
+# The Tools renderer calls h(); repair the earlier patch's incorrect import target.
+app_import = "import { $, $, toast } from './ui.js';"
+if app_import in a:
+    a = a.replace(app_import, "import { $, $, toast, h } from './ui.js';", 1)
+if "import { $, $, toast, h } from './ui.js';" not in a:
+    raise SystemExit("Could not ensure the UI helper import in app.js.")
+
 a = a.replace(
     "    try { await window.NovaAccount?.syncOpenRouterKey?.(); } catch(e) { console.warn('Account key sync:',e); }",
     "    try { await Promise.race([Promise.resolve(window.NovaAccount?.syncOpenRouterKey?.()), new Promise(resolve => setTimeout(resolve, 3000))]); } catch(e) { console.warn('Account key sync:',e); }"
