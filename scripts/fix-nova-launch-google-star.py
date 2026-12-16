@@ -2,9 +2,12 @@ from pathlib import Path
 import re
 
 root = Path("source")
-boot = next(root.rglob("boot.js"))
-app = next(root.rglob("app.js"))
 html = next(root.rglob("index.html"))
+js_dir = html.parent / "js"
+boot = js_dir / "boot.js"
+app = js_dir / "app.js"
+if not boot.is_file() or not app.is_file():
+    raise SystemExit("The selected index.html has no matching js/boot.js and js/app.js")
 
 b = boot.read_text()
 start = b.find("function screen(html) {")
@@ -41,12 +44,15 @@ if "f.querySelector('[data-google-login]').onclick" not in b:
 boot.write_text(b)
 
 a = app.read_text()
-# The Tools renderer calls h(); repair the earlier patch's incorrect import target.
-app_import = "import { $, $, toast } from './ui.js';"
-if app_import in a:
-    a = a.replace(app_import, "import { $, $, toast, h } from './ui.js';", 1)
-if "import { $, $, toast, h } from './ui.js';" not in a:
-    raise SystemExit("Could not ensure the UI helper import in app.js.")
+# The Tools renderer calls h(); add it to the UI module import in the packaged app.
+import re
+app_import = re.search(r"import\s*\{([^}]+)\}\s*from\s*(['\"]\./ui\.js['\"]);", a)
+if not app_import:
+    raise SystemExit("Could not locate the UI helper import in the selected app.js.")
+import_names = [name.strip() for name in app_import.group(1).split(",") if name.strip()]
+if "h" not in import_names:
+    import_names.append("h")
+a = a[:app_import.start()] + "import { " + ", ".join(import_names) + " } from " + app_import.group(2) + ";" + a[app_import.end():]
 
 a = a.replace(
     "    try { await window.NovaAccount?.syncOpenRouterKey?.(); } catch(e) { console.warn('Account key sync:',e); }",
