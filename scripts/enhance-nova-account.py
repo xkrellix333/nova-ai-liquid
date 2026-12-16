@@ -1,8 +1,11 @@
 from pathlib import Path
 import re
 root=Path("source")
-boot=next(root.rglob("boot.js")); settings=next(root.rglob("settings.js"))
-app=next(root.rglob("app.js")); html=next(root.rglob("index.html")); css=next(root.rglob("liquid.css"))
+html=next(root.rglob("index.html"))
+js_dir=html.parent/"js"
+boot=js_dir/"boot.js"; settings=js_dir/"settings.js"; app=js_dir/"app.js"; css=html.parent/"css"/"liquid.css"
+if not all(p.is_file() for p in (boot,settings,app,css)):
+    raise SystemExit("The selected HTML app is missing a required JS/CSS module")
 b=boot.read_text()
 if "data-google-login" not in b:
     b=b.replace('<button type="button">Забыли пароль?</button>',
