@@ -59,8 +59,8 @@ style=r'''
 @media(prefers-reduced-motion:reduce){.orb{animation:none!important}}
 </style>
 '''
-if "nova-star-auth-fix" not in page: page=page.replace("</head>",style+"\n</head>")
+if "nova-auth-glass-fix" not in page: page=page.replace("</head>",style+"\n</head>")
 html.write_text(page)
 for sw in root.rglob("service-worker.js"):
     sw.write_text(re.sub(r"const\s+V\s*=\s*['\"][^'\"]+['\"]","const V = 'nova-v18'",sw.read_text(),count=1))
-print("NOVA startup guard, Google account chooser, star identity and auth dialog patched.")
+print("NOVA startup guard, Google account chooser, NOVA orb, email/password login and Google account chooser patched.")
