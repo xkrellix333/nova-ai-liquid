@@ -76,6 +76,7 @@ public class MainActivity extends Activity {
         if (fileCallback != null) fileCallback.onReceiveValue(null);
         fileCallback = callback;
         Intent intent = params.createIntent();
+        if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         try { startActivityForResult(intent, FILE_REQ); }
         catch (Exception e) { fileCallback = null; callback.onReceiveValue(null); return false; }
         return true;
@@ -115,7 +116,7 @@ public class MainActivity extends Activity {
     super.onActivityResult(requestCode, resultCode, data);
     if (requestCode == FILE_REQ) {
       if (fileCallback != null) {
-        Uri[] result = (resultCode == RESULT_OK && data != null && data.getData() != null) ? new Uri[]{data.getData()} : null;
+        Uri[] result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
         fileCallback.onReceiveValue(result); fileCallback = null;
       }
       return;
