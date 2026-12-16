@@ -121,7 +121,9 @@ const login=document.querySelector('.nova-auth-overlay');if(login){splash.classL
 const msg=document.querySelector('#splash-msg');if(msg)msg.textContent='NOVA не завершила запуск. Попробуйте перезапустить приложение.';
 let btn=document.querySelector('#nova-emergency-retry');if(!btn){btn=document.createElement('button');btn.id='nova-emergency-retry';btn.type='button';btn.textContent='Перезапустить NOVA';btn.style.cssText='display:block;margin:18px auto 0;padding:14px 22px;border:1px solid #ffffff55;border-radius:14px;background:linear-gradient(110deg,#6357c9,#267e9b);color:#fff;font:600 15px system-ui';btn.addEventListener('click',()=>location.reload());splash.appendChild(btn)}};
 window.addEventListener('error',()=>setTimeout(check,0));window.addEventListener('unhandledrejection',()=>setTimeout(check,0));
-document.addEventListener('DOMContentLoaded',()=>setTimeout(check,9000));\nwindow.addEventListener('load',()=>setTimeout(check,9000));\nsetTimeout(check,11000);
+document.addEventListener('DOMContentLoaded',()=>setTimeout(check,9000));
+window.addEventListener('load',()=>setTimeout(check,9000));
+setTimeout(check,11000);
 })();
 </script>
 '''
@@ -131,7 +133,7 @@ html.write_text(page)
 
 for sw in root.rglob("service-worker.js"):
     source = sw.read_text()
-    source = re.sub(r"nova-[A-Za-z0-9_-]*v\d+", "nova-v20", source)
+    source = re.sub(r"nova-[A-Za-z0-9_-]*v\d+", "nova-v21", source)
     source = re.sub(r"nova-ai-liquid-v\d+", "nova-ai-liquid-v20", source)
     sw.write_text(source)
 
@@ -201,3 +203,12 @@ for icon_svg in root.rglob("icon.svg"):
 <path d="M112 411h288l-22 14H112z" fill="#58e7e2"/>
 </svg>""", encoding="utf-8")
 print("Replaced app icon and SVG mark with a clean angular N; removed the old dot.")
+
+# Validate the inline startup guard independently; malformed JS here previously hid login.
+page = html.read_text()
+if r"\\nwindow.addEventListener" in page:
+    raise SystemExit("Invalid literal backslash-n remains in startup guard")
+match = re.search(r'<script id="nova-independent-startup-guard">(.*?)</script>', page, re.S)
+if not match:
+    raise SystemExit("Startup guard script missing")
+Path("/tmp/nova-startup-guard.js").write_text(match.group(1))
