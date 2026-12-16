@@ -10,7 +10,7 @@ def close_activity(match):
     if "android:launchMode=" not in attrs:
         attrs += ' android:launchMode="singleTop"'
     return attrs + ">"
-m,n=re.subn(r'(<activity\s+android:name="\.MainActivity"[^>]*?)>?',close_activity,m,count=1)
+m,n=re.subn(r'(<activity\s+android:name="\.MainActivity"[^>\n]*)(?:>)?',close_activity,m,count=1)
 if n!=1: raise SystemExit("Could not repair MainActivity manifest declaration.")
 if 'android:scheme="novaai"' not in m:
     m=m.replace("</activity>",'''<intent-filter>
