@@ -3,15 +3,15 @@ import re
 root=Path("source")
 boot=next(root.rglob("boot.js")); app=next(root.rglob("app.js")); html=next(root.rglob("index.html"))
 b=boot.read_text()
-auth_old="""  const r = await fetch(\`\${URL_}/auth/v1/\${path}\`, { method,
-    headers: { apikey: KEY, 'Content-Type': 'application/json', ...(token && { Authorization: \`Bearer \${token}\` }) },
+auth_old="""  const r = await fetch(`${URL_}/auth/v1/${path}`, { method,
+    headers: { apikey: KEY, 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
     body: body && JSON.stringify(body) });"""
 auth_new="""  const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   let r;
   try {
-    r = await fetch(\`\${URL_}/auth/v1/\${path}\`, { method,
-      headers: { apikey: KEY, 'Content-Type': 'application/json', ...(token && { Authorization: \`Bearer \${token}\` }) },
+    r = await fetch(`${URL_}/auth/v1/${path}`, { method,
+      headers: { apikey: KEY, 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
       body: body && JSON.stringify(body), signal: controller.signal });
   } finally { clearTimeout(timeout); }"""
 if auth_old not in b: raise SystemExit("Supabase auth fetch block not found")
@@ -21,11 +21,11 @@ ss=b.find("function screen(html) {"); se=b.find("\nfunction login()",ss)
 if ss<0 or se<0: raise SystemExit("screen() not found")
 screen=r'''function screen(html) {
   const el=document.createElement('div'); el.className='nova-auth-overlay';
-  el.innerHTML=\`<form class="nova-auth-card">\${html}<p role="status" class="nova-auth-status"></p></form>\`;
+  el.innerHTML=`<form class="nova-auth-card">${html}<p role="status" class="nova-auth-status"></p></form>`;
   document.body.append(el);
   return {el,f:el.querySelector('form'),say:t=>el.querySelector('[role=status]').textContent=t};
 }'''
-screen=screen.replace(r'\`','`').replace(r'\${html}','${html}')
+screen=screen.replace(r'`','`').replace(r'${html}','${html}')
 b=b[:ss]+screen+b[se:]
 legacy=b.find("\nconst out = document.createElement('button');")
 if legacy>=0:
