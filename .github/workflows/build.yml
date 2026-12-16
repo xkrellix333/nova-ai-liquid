@@ -367,6 +367,8 @@ jobs:
           python3 scripts/apply-nova-v4-vision.py
           python3 scripts/apply-nova-v4-oauth.py
           python3 scripts/apply-nova-v4-oauth-message.py
+          python3 scripts/apply-nova-v4-oauth-retry.py
+          python3 scripts/apply-nova-v4-gestures.py
           python3 scripts/apply-nova-v4-voice.py
           python3 scripts/apply-nova-v4-polish.py
           for file in $(find source -type f -name '*.js'); do node --check "$file"; done
