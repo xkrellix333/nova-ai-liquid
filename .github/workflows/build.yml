@@ -31,6 +31,12 @@ jobs:
           HTML="$(find source -type f -iname index.html -print -quit)"
           test -n "$HTML" || { echo '::error::No index.html found in input.zip'; exit 1; }
           echo "html_dir=$(dirname "$HTML")" >> "$GITHUB_OUTPUT"
+      - name: Upload source snapshot for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-source-snapshot
+          path: source/
+          retention-days: 1
       - name: Diagnose startup code
         shell: bash
         run: |
