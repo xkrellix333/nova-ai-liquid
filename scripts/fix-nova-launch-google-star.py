@@ -22,6 +22,8 @@ if legacy>=0:
 boot.write_text(b)
 
 a=app.read_text()
+a=a.replace("    try { await window.NovaAccount?.syncOpenRouterKey?.(); } catch(e) { console.warn('Account key sync:',e); }",
+            "    try { await Promise.race([Promise.resolve(window.NovaAccount?.syncOpenRouterKey?.()), new Promise(resolve => setTimeout(resolve, 3500))]); } catch(e) { console.warn('Account key sync:',e); }")
 if "function showStartupFailure" not in a:
     marker="async function boot() {"
     helper=r'''function showStartupFailure(message) {
@@ -56,6 +58,7 @@ style=r'''
 .nova-google-g{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#fff;color:#4285f4;font:bold 17px Arial,sans-serif}
 .orb{width:76px!important;height:76px!important;aspect-ratio:1!important;border-radius:0!important;clip-path:polygon(0 0,28% 0,72% 68%,72% 0,100% 0,100% 100%,72% 100%,28% 32%,28% 100%,0 100%)!important;background:linear-gradient(135deg,#e0fbff 0%,#8b5cf6 48%,#38bdf8 100%)!important;border:0!important;box-shadow:none!important;filter:drop-shadow(0 8px 20px rgba(139,92,246,.42));animation:novaMarkFloat 4.5s ease-in-out infinite}
 @keyframes novaMarkFloat{0%,100%{transform:translateY(0) skewY(0)}50%{transform:translateY(-4px) skewY(-1deg)}}
+.orb:before,.orb:after{content:none!important;display:none!important}
 @media(prefers-reduced-motion:reduce){.orb{animation:none!important}}
 </style>
 '''
@@ -64,7 +67,6 @@ if "nova-independent-startup-guard" not in page: page=page.replace("</head>","\n
 html.write_text(page)
 for sw in root.rglob("service-worker.js"):
     source=sw.read_text()
-    source=re.sub(r"((?:const|let|var)\\s+[A-Za-z_$][\\w$]*(?:CACHE|VERSION|_V)[A-Za-z_$\\w]*\\s*=\\s*)['\\\"][^'\\\"]+['\\\"]",r"\\1'nova-v19'",source,count=1,flags=re.I)
-    source=re.sub(r"((?:const|let|var)\\s+V\\s*=\\s*)['\\\"][^'\\\"]+['\\\"]",r"\\1'nova-v19'",source,count=1)
+    source=re.sub(r"const\s+V\s*=\s*['\"][^'\"]+['\"]", "const V = 'nova-v19'", source, count=1)
     sw.write_text(source)
-print("NOVA startup guard, Google account chooser, NOVA orb, email/password login and Google account chooser patched.")
+print("NOVA angular N branding, independent startup recovery, bounded account sync and preserved password/Google login patched.")
