@@ -364,6 +364,11 @@ jobs:
           for file in $(find source -type f -name '*.js'); do node --check "$file"; done
           python3 scripts/apply-nova-v4-ui.py
           python3 scripts/apply-nova-v4-settings.py
+          python3 scripts/apply-nova-v4-vision.py
+          python3 scripts/apply-nova-v4-oauth.py
+          python3 scripts/apply-nova-v4-oauth-message.py
+          python3 scripts/apply-nova-v4-voice.py
+          for file in $(find source -type f -name '*.js'); do node --check "$file"; done
           for file in $(find source -type f -name '*.js'); do node --check "$file"; done
           grep -q 'nova-v4-liquid-glass' "$(find source -name index.html -print -quit)"
       - name: Create NOVA typographic launcher icon
