@@ -14,7 +14,7 @@ header="""<header class="topbar nova-topbar">
 page,n=re.subn(r'<header class="topbar">.*?</header>',lambda m:header,page,count=1,flags=re.S)
 if n!=1: raise SystemExit("Header not found")
 page,n=re.subn(r'<div id="c-welcome" class="welcome">.*?</div>\s*<div id="c-list">',
-'<div id="c-welcome" class="welcome" aria-hidden="true"></div>\n<div id="c-list">',page,count=1,flags=re.S)
+'<div id="c-welcome" class="welcome" aria-hidden="true"><span id="c-hello" hidden></span></div>\n<div id="c-list">',page,count=1,flags=re.S)
 if n!=1: raise SystemExit("Welcome not found")
 page=page.replace('placeholder="Сообщение для NOVA…" aria-label="Сообщение"','placeholder="Спросить NOVA" aria-label="Спросить NOVA"')
 page=page.replace('<button class="icon-btn" id="c-attach" aria-label="Прикрепить файл"><svg class="i"><use href="#i-clip"/></svg></button>','<button class="icon-btn liquid-glass" id="c-attach" aria-label="Добавить фото или файл"><svg class="i"><use href="#i-plus"/></svg></button>')
