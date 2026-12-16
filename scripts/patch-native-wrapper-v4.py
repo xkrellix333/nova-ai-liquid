@@ -1,7 +1,7 @@
 from pathlib import Path
-p=Path("web-wrapper/app/src/main/java/com/xrellix/nova/MainActivity.java")
+p=Path("web-wrapper/app/src/main/java/com/xkrellix/nova/MainActivity.java")
 if not p.exists():
-    p=Path("web-wrapper/app/src/main/java/com/xkrellix/nova/MainActivity.java")
+    raise SystemExit("MainActivity.java not found")
 s=p.read_text(encoding="utf-8")
 s=s.replace("uri.getQuery()", "uri.getEncodedQuery()")
 if "uri.getEncodedQuery()" not in s:
@@ -25,5 +25,5 @@ if "nova-voice-end" not in s:
       return;
     }
     if (requestCode == VOICE_REQ && resultCode == RESULT_OK && data != null && web != null) {''')
-java.write_text(s,encoding="utf-8")
+p.write_text(s,encoding="utf-8")
 print("Native WebView preserves encoded OAuth query values and notifies JS when returning from Chrome/voice.")
