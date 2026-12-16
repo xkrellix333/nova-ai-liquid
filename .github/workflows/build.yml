@@ -314,7 +314,7 @@ jobs:
         run: python3 scripts/add-openrouter-stats.py
       - name: Add account sync, Google login and cleaner UI
         run: python3 scripts/enhance-nova-account.py
-      - name: Fix NOVA startup, Google account chooser and star branding
+      - name: Restore NOVA password and Google sign-in; remove star branding
         shell: bash
         run: |
           set -euo pipefail
@@ -322,7 +322,7 @@ jobs:
           node --check "$(find source -name boot.js -print -quit)"
           node --check "$(find source -name app.js -print -quit)"
           test -s "$(find source -name index.html -print -quit)"
-          grep -q "nova-star-auth-fix" "$(find source -name index.html -print -quit)"
+          grep -q "nova-auth-glass-fix" "$(find source -name index.html -print -quit)"
       - name: Create NOVA vector launcher icon
         shell: bash
         run: |
@@ -339,9 +339,7 @@ jobs:
                 android:pathData="M54,13a41,41 0,1 0,0.1 0z"/>
             <path android:fillColor="#080912" android:fillAlpha="0.35"
                 android:pathData="M54,20a34,34 0,1 0,0.1 0z"/>
-            <path android:fillColor="#A5F3FC" android:pathData="M54,14 L62,45 L94,54 L62,63 L54,94 L46,63 L14,54 L46,45 Z"/>
-            <path android:fillColor="#FFFFFF" android:pathData="M54,31 L59,49 L77,54 L59,59 L54,77 L49,59 L31,54 L49,49 Z"/>
-            <path android:fillColor="#A5F3FC" android:pathData="M82,22a3,3 0,1 0,0.1 0z"/>
+            <path android:fillColor="#A5F3FC" android:fillAlpha="0.85" android:pathData="M29,77 L29,31 L41,31 L66,61 L66,31 L79,31 L79,77 L67,77 L42,47 L42,77 Z"/>
           </vector>
           EOF
       - name: Set up Java 17
