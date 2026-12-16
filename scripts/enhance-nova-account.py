@@ -89,7 +89,7 @@ export function renderSettings() {
       const json=await response.json().catch(()=>({}));if(!response.ok)throw new Error(json.error?.message||'OpenRouter: '+response.status);
       const d=json.data||{},money=n=>n==null?'—':Number(n).toFixed(4)+' USD';
       const rows=[['Остаток лимита',d.limit_remaining==null?'Не задан':money(d.limit_remaining)],['Потрачено всего',money(d.usage)],['Сегодня',money(d.usage_daily)],['За неделю',money(d.usage_weekly)],['За месяц',money(d.usage_monthly)],['Срок действия',d.expires_at?new Date(d.expires_at).toLocaleDateString('ru-RU'):'Без срока']];
-      statsBody.replaceChildren(...rows.map(([a,b])=>h('div',{class:'or-stat-row'},h('span',{},a),h('b',{},b)));
+      statsBody.replaceChildren(...rows.map(([a,b])=>h('div',{class:'or-stat-row'},h('span',{},a),h('b',{},b))));
     }catch(e){statsBody.textContent=e.message;}
     finally{refresh.disabled=false;refresh.textContent='Обновить';}
   }},'Обновить');stats.append(refresh);
