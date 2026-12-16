@@ -18,7 +18,7 @@ if "nova:resume" not in s:
     s=s.replace(marker,hook+marker,1)
 s=s.replace('web.evaluateJavascript("window.novaSpeech && window.novaSpeech(" + JSONObject.quote(results.get(0)) + ")", null);',
 '''web.evaluateJavascript("window.novaSpeech && window.novaSpeech(" + JSONObject.quote(results.get(0)) + ");window.dispatchEvent(new Event('nova-voice-end'))", null);''')
-if "nova-voice-end" not in s:
+if "requestCode == VOICE_REQ && (resultCode != RESULT_OK || data == null)" not in s:
     s=s.replace('''    if (requestCode == VOICE_REQ && resultCode == RESULT_OK && data != null && web != null) {''',
 '''    if (requestCode == VOICE_REQ && (resultCode != RESULT_OK || data == null) && web != null) {
       web.evaluateJavascript("window.dispatchEvent(new Event('nova-voice-end'))", null);
