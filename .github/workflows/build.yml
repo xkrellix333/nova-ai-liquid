@@ -352,6 +352,14 @@ jobs:
           grep -q 'id="d-history"' "$(find source -name index.html -print -quit)"
           grep -q 'nova-ai-local' "$(find source -name database.js -print -quit)"
           grep -q 'function renderDrawerHistory' "$(find source -name history.js -print -quit)"
+      - name: Apply NOVA v3 black glass UI and repair auth and photo pipeline
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/apply-nova-v3b.py
+          for file in $(find source -type f -name '*.js'); do node --check "$file"; done
+          ! grep -q '<nav class="bottom-nav"' "$(find source -name index.html -print -quit)"
+          grep -q 'nova-v3-pure-black-liquid' "$(find source -name index.html -print -quit)"
       - name: Create NOVA typographic launcher icon
         shell: bash
         run: |
