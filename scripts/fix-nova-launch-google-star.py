@@ -136,3 +136,68 @@ for sw in root.rglob("service-worker.js"):
     sw.write_text(source)
 
 print("Replaced all orb artwork with a typographic NOVA wordmark and added bounded startup steps and recovery.")
+
+
+# Replace the old circular/dotted app icon in the web assets with a geometric N mark.
+# Use only the Python standard library so the Android build has no extra dependencies.
+import struct
+import zlib
+
+def _inside_polygon(px, py, polygon):
+    inside = False
+    j = len(polygon) - 1
+    for i, (xi, yi) in enumerate(polygon):
+        xj, yj = polygon[j]
+        if ((yi > py) != (yj > py)) and (px < (xj - xi) * (py - yi) / ((yj - yi) or 1e-9) + xi):
+            inside = not inside
+        j = i
+    return inside
+
+def _make_nova_icon_png(size=512):
+    n_polys = [
+        [(112,126),(170,126),(170,386),(112,386)],
+        [(342,126),(400,126),(400,386),(342,386)],
+        [(151,126),(211,126),(361,386),(301,386)]
+    ]
+    accent = [(112,411),(400,411),(378,425),(112,425)]
+    raw = bytearray()
+    for y in range(size):
+        raw.append(0)
+        for x in range(size):
+            r = x/(size-1); g = y/(size-1)
+            tl=(10,12,35); tr=(35,26,88); bl=(36,78,205); br=(30,184,193)
+            top=tuple(round(tl[k]*(1-r)+tr[k]*r) for k in range(3))
+            bot=tuple(round(bl[k]*(1-r)+br[k]*r) for k in range(3))
+            bg=tuple(round(top[k]*(1-g)+bot[k]*g) for k in range(3))
+            white=0; cyan=0
+            for sy in (0.25,0.75):
+                for sx in (0.25,0.75):
+                    px=x+sx; py=y+sy
+                    if any(_inside_polygon(px,py,p) for p in n_polys): white+=1
+                    elif _inside_polygon(px,py,accent): cyan+=1
+            if white:
+                a=white/4
+                color=tuple(round(bg[k]*(1-a)+245*a) for k in range(3))
+            elif cyan:
+                a=cyan/4
+                mark=(88,231,226)
+                color=tuple(round(bg[k]*(1-a)+mark[k]*a) for k in range(3))
+            else:
+                color=bg
+            raw.extend((*color,255))
+    def chunk(tag, data):
+        return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data)&0xffffffff)
+    return (b"\x89PNG\r\n\x1a\n" +
+            chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,6,0,0,0)) +
+            chunk(b"IDAT",zlib.compress(bytes(raw),9)) + chunk(b"IEND",b""))
+
+for icon_png in root.rglob("app-icon.png"):
+    icon_png.write_bytes(_make_nova_icon_png())
+for icon_svg in root.rglob("icon.svg"):
+    icon_svg.write_text("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0a0c23"/><stop offset=".55" stop-color="#244ecb"/><stop offset="1" stop-color="#1eb8c1"/></linearGradient></defs>
+<rect width="512" height="512" fill="url(#bg)"/>
+<path d="M112 386V126h58l172 260h58V126h-58v172L170 126h-58v260z" fill="#f5fbff"/>
+<path d="M112 411h288l-22 14H112z" fill="#58e7e2"/>
+</svg>""", encoding="utf-8")
+print("Replaced app icon and SVG mark with a clean angular N; removed the old dot.")
