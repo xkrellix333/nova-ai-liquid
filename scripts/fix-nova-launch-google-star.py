@@ -206,7 +206,7 @@ print("Replaced app icon and SVG mark with a clean angular N; removed the old do
 
 # Validate the inline startup guard independently; malformed JS here previously hid login.
 page = html.read_text()
-if r"\\nwindow.addEventListener" in page:
+if r"\nwindow.addEventListener" in page:
     raise SystemExit("Invalid literal backslash-n remains in startup guard")
 match = re.search(r'<script id="nova-independent-startup-guard">(.*?)</script>', page, re.S)
 if not match:
