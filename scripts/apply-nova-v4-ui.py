@@ -4,6 +4,7 @@ import re
 root=Path("source")
 html=next(root.rglob("index.html"))
 page=html.read_text(encoding="utf-8")
+js=html.parent/"js"
 
 header="""<header class="topbar nova-topbar">
 <button class="icon-btn liquid-glass" id="menu-btn" aria-label="Открыть меню"><svg class="i"><use href="#i-menu"/></svg></button>
