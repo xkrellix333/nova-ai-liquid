@@ -1,0 +1,12 @@
+from pathlib import Path
+p=next(Path("source").rglob("app.js"))
+s=p.read_text(encoding="utf-8")
+s=s.replace("setTimeout(() => $('#c-voice')?.click(), 180)","$('#c-voice')?.click()")
+s=s.replace("setTimeout(() => $('#c-imgfile')?.click(), 180)","$('#c-imgfile')?.click()")
+p.write_text(s,encoding="utf-8")
+html=next(Path("source").rglob("index.html"))
+t=html.read_text(encoding="utf-8")
+t=t.replace('<input type="file" id="c-file" multiple hidden>','<input type="file" id="c-file" hidden>')
+t=t.replace('<input type="file" id="c-imgfile" accept="image/*" multiple hidden>','<input type="file" id="c-imgfile" accept="image/*" hidden>')
+html.write_text(t,encoding="utf-8")
+print("Sidebar image and voice actions now run directly from the tap; photo picker selects one image per send.")
