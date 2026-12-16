@@ -340,6 +340,18 @@ jobs:
           ! grep -Fq "f.querySelector('button[type=button]').onclick" "$BOOT"
           grep -Fq "toast, h } from './ui.js';" "$APP"
 
+      - name: Apply NOVA v2 sidebar, persistent local history and glass layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/apply-nova-v2.py
+          node --check "$(find source -name database.js -print -quit)"
+          node --check "$(find source -name history.js -print -quit)"
+          node --check "$(find source -name app.js -print -quit)"
+          ! grep -q '<nav class="bottom-nav"' "$(find source -name index.html -print -quit)"
+          grep -q 'id="d-history"' "$(find source -name index.html -print -quit)"
+          grep -q 'nova-ai-local' "$(find source -name database.js -print -quit)"
+          grep -q 'function renderDrawerHistory' "$(find source -name history.js -print -quit)"
       - name: Create NOVA typographic launcher icon
         shell: bash
         run: |
