@@ -54,13 +54,17 @@ style=r'''
 .nova-google-button{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-family:inherit;font-size:15px;font-weight:600;box-shadow:inset 0 1px rgba(255,255,255,.12)}
 .nova-google-button:disabled{opacity:.65}
 .nova-google-g{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#fff;color:#4285f4;font:bold 17px Arial,sans-serif}
-.orb{border-radius:50%!important;background:radial-gradient(circle at 32% 25%,rgba(255,255,255,.95),rgba(165,243,252,.72) 12%,rgba(139,92,246,.72) 38%,rgba(20,22,48,.96) 75%)!important;border:1px solid rgba(255,255,255,.32)!important;box-shadow:0 0 24px rgba(139,92,246,.28),inset 0 2px 10px rgba(255,255,255,.25)!important;animation:novaOrbFloat 5s ease-in-out infinite}
-@keyframes novaOrbFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.orb{width:76px!important;height:76px!important;aspect-ratio:1!important;border-radius:0!important;clip-path:polygon(0 0,28% 0,72% 68%,72% 0,100% 0,100% 100%,72% 100%,28% 32%,28% 100%,0 100%)!important;background:linear-gradient(135deg,#e0fbff 0%,#8b5cf6 48%,#38bdf8 100%)!important;border:0!important;box-shadow:none!important;filter:drop-shadow(0 8px 20px rgba(139,92,246,.42));animation:novaMarkFloat 4.5s ease-in-out infinite}
+@keyframes novaMarkFloat{0%,100%{transform:translateY(0) skewY(0)}50%{transform:translateY(-4px) skewY(-1deg)}}
 @media(prefers-reduced-motion:reduce){.orb{animation:none!important}}
 </style>
 '''
 if "nova-auth-glass-fix" not in page: page=page.replace("</head>",style+"\n</head>")
+if "nova-independent-startup-guard" not in page: page=page.replace("</head>","\n<script id=\"nova-independent-startup-guard\">\n(()=>{let resolved=false;const ready=()=>{resolved=true};window.addEventListener('nova:ready',ready);document.addEventListener('DOMContentLoaded',()=>{setTimeout(()=>{if(resolved)return;const splash=document.querySelector('#splash');if(!splash||splash.classList.contains('hide'))return;const msg=document.querySelector('#splash-msg');if(msg)msg.textContent='NOVA не завершила запуск. Проверьте интернет и попробуйте перезапустить приложение.';let btn=document.querySelector('#nova-emergency-retry');if(!btn){btn=document.createElement('button');btn.id='nova-emergency-retry';btn.type='button';btn.textContent='Перезапустить NOVA';btn.style.cssText='display:block;margin:18px auto 0;padding:14px 22px;border:1px solid #ffffff55;border-radius:14px;background:linear-gradient(120deg,#6754d9,#2387a8);color:#fff;font:600 15px system-ui';btn.addEventListener('click',()=>location.reload());splash.appendChild(btn)}splash.classList.remove('hide')},12000)})})();\n</script>\n"+"\n</head>")
 html.write_text(page)
 for sw in root.rglob("service-worker.js"):
-    sw.write_text(re.sub(r"const\s+V\s*=\s*['\"][^'\"]+['\"]","const V = 'nova-v18'",sw.read_text(),count=1))
+    source=sw.read_text()
+    source=re.sub(r"((?:const|let|var)\\s+[A-Za-z_$][\\w$]*(?:CACHE|VERSION|_V)[A-Za-z_$\\w]*\\s*=\\s*)['\\\"][^'\\\"]+['\\\"]",r"\\1'nova-v19'",source,count=1,flags=re.I)
+    source=re.sub(r"((?:const|let|var)\\s+V\\s*=\\s*)['\\\"][^'\\\"]+['\\\"]",r"\\1'nova-v19'",source,count=1)
+    sw.write_text(source)
 print("NOVA startup guard, Google account chooser, NOVA orb, email/password login and Google account chooser patched.")
