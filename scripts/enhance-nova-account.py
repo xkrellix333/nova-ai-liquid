@@ -10,7 +10,7 @@ if "data-google-login" not in b:
     anchor="    const back = encodeURIComponent(location.origin + location.pathname);"
     insert="""    const back = encodeURIComponent(window.NovaAuth ? 'novaai://auth-callback' : (location.origin + location.pathname));
     f.querySelector('[data-google-login]').onclick = () => {
-      const url = URL_ + '/auth/v1/authorize?provider=google&redirect_to=' + back;
+      const url = URL_ + '/auth/v1/authorize?provider=google&redirect_to=' + back + '&prompt=select_account';
       if (window.NovaAuth?.open) window.NovaAuth.open(url); else location.href = url;
     };"""
     if anchor not in b: raise SystemExit("Google login insertion point missing")
