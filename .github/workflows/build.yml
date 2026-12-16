@@ -362,6 +362,10 @@ jobs:
           grep -q 'nova-v3-pure-black-liquid' "$(find source -name index.html -print -quit)"
           python3 scripts/finalize-nova-v3.py
           for file in $(find source -type f -name '*.js'); do node --check "$file"; done
+          python3 scripts/apply-nova-v4-ui.py
+          python3 scripts/apply-nova-v4-settings.py
+          for file in $(find source -type f -name '*.js'); do node --check "$file"; done
+          grep -q 'nova-v4-liquid-glass' "$(find source -name index.html -print -quit)"
       - name: Create NOVA typographic launcher icon
         shell: bash
         run: |
@@ -476,6 +480,8 @@ jobs:
         run: python3 scripts/patch-native-wrapper.py
       - name: Forward Google OAuth callback into WebView
         run: python3 scripts/patch-native-wrapper-v3b.py
+      - name: Harden native OAuth and voice return lifecycle
+        run: python3 scripts/patch-native-wrapper-v4.py
       - name: Repair and validate Android manifest
         run: python3 scripts/repair-native-manifest-v3.py
       - name: Set up Gradle
