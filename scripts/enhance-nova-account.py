@@ -91,7 +91,7 @@ export function renderSettings() {
     finally{refresh.disabled=false;refresh.textContent='Обновить';}
   }},'Обновить');stats.append(refresh);
   const profile=h('div',{class:'card nova-settings-card'},h('b',{},'Аккаунт'),h('small',{},'Вход через Google или электронную почту.'),h('button',{class:'btn',onclick:()=>window.NovaAccount?.logout?.()},'Выйти из аккаунта'));
-  const backup=h('div',{class:'card nova-settings-card'},h('b',{},'Резервная копия'),h('small',{},'Скачать локальные чаты, проекты и память.'),h('button',{class:'btn',onclick:()=>run(exportData)},'Экспорт данных'));
+  const backup=h('div',{class:'card nova-settings-card'},h('b',{},'Резервная копия'),h('small',{},'Скачать локальные чаты, проекты и память.'),h('button',{class:'btn',onclick:()=>exportData().catch(err=>toast('Не удалось экспортировать: '+err.message,'error'))},'Экспорт данных'));
   $('#s-body').replaceChildren(apiCard,stats,profile,backup);
 }
 """
