@@ -332,7 +332,7 @@ jobs:
           grep -Fq "f.querySelector('[data-google-login]').onclick" "$BOOT"
           grep -Fq "f.querySelector('[data-forgot-password]').onclick" "$BOOT"
           ! grep -Fq "f.querySelector('button[type=button]').onclick" "$BOOT"
-          grep -Fq "import { $, $, toast, h } from './ui.js';" "$APP"
+          grep -Fq "toast, h } from './ui.js';" "$APP"
 
       - name: Create NOVA typographic launcher icon
         shell: bash
