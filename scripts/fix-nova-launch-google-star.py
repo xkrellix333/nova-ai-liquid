@@ -1,85 +1,133 @@
 from pathlib import Path
 import re
-root=Path("source")
-boot=next(root.rglob("boot.js")); app=next(root.rglob("app.js")); html=next(root.rglob("index.html"))
-b=boot.read_text()
-auth_old="""  const r = await fetch(`${URL_}/auth/v1/${path}`, { method,
-    headers: { apikey: KEY, 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
-    body: body && JSON.stringify(body) });"""
-auth_new="""  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
-  let r;
-  try {
-    r = await fetch(`${URL_}/auth/v1/${path}`, { method,
-      headers: { apikey: KEY, 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
-      body: body && JSON.stringify(body), signal: controller.signal });
-  } finally { clearTimeout(timeout); }"""
-if auth_old not in b: raise SystemExit("Supabase auth fetch block not found")
-b=b.replace(auth_old,auth_new,1)
-# Preserve the original email/password form; Google is added by enhance-nova-account.py.
-ss=b.find("function screen(html) {"); se=b.find("\nfunction login()",ss)
-if ss<0 or se<0: raise SystemExit("screen() not found")
-screen=r'''function screen(html) {
-  const el=document.createElement('div'); el.className='nova-auth-overlay';
-  el.innerHTML=`<form class="nova-auth-card">${html}<p role="status" class="nova-auth-status"></p></form>`;
+
+root = Path("source")
+boot = next(root.rglob("boot.js"))
+app = next(root.rglob("app.js"))
+html = next(root.rglob("index.html"))
+
+b = boot.read_text()
+start = b.find("function screen(html) {")
+end = b.find("\nfunction login()", start)
+if start < 0 or end < 0:
+    raise SystemExit("Could not locate login screen function")
+screen = """function screen(html) {
+  const el = document.createElement('div');
+  el.className = 'nova-auth-overlay';
+  el.innerHTML = '<form class="nova-auth-card"><div class="nova-auth-brand">NOVA</div>' + html + '<p role="status" class="nova-auth-status"></p></form>';
   document.body.append(el);
-  return {el,f:el.querySelector('form'),say:t=>el.querySelector('[role=status]').textContent=t};
-}'''
-screen=screen.replace(r'`','`').replace(r'${html}','${html}')
-b=b[:ss]+screen+b[se:]
-legacy=b.find("\nconst out = document.createElement('button');")
-if legacy>=0:
-    shrink=b.find("\nasync function shrink(blob)",legacy)
-    if shrink<0: raise SystemExit("logout legacy end missing")
-    b=b[:legacy]+"\n"+b[shrink:]
+  return { el, f: el.querySelector('form'), say: t => el.querySelector('[role=status]').textContent = t };
+}"""
+b = b[:start] + screen + b[end:]
+old = "    const back = encodeURIComponent(location.origin + location.pathname);"
+new = """    const back = encodeURIComponent(window.NovaAuth ? 'novaai://auth-callback' : (location.origin + location.pathname));
+    f.querySelector('[data-google-login]').onclick = () => {
+      const url = URL_ + '/auth/v1/authorize?provider=google&redirect_to=' + back + '&prompt=select_account';
+      if (window.NovaAuth?.open) window.NovaAuth.open(url); else location.href = url;
+    };"""
+if old in b:
+    b = b.replace(old, new, 1)
 boot.write_text(b)
 
-a=app.read_text()
-a=a.replace("    try { await window.NovaAccount?.syncOpenRouterKey?.(); } catch(e) { console.warn('Account key sync:',e); }",
-            "    try { await Promise.race([Promise.resolve(window.NovaAccount?.syncOpenRouterKey?.()), new Promise(resolve => setTimeout(resolve, 3500))]); } catch(e) { console.warn('Account key sync:',e); }")
-if "function showStartupFailure" not in a:
-    marker="async function boot() {"
-    helper=r'''function showStartupFailure(message) {
-  const splash=$('#splash'); if(!splash)return;
-  const msg=$('#splash-msg'); if(msg)msg.textContent=message;
+a = app.read_text()
+a = a.replace(
+    "    try { await window.NovaAccount?.syncOpenRouterKey?.(); } catch(e) { console.warn('Account key sync:',e); }",
+    "    try { await Promise.race([Promise.resolve(window.NovaAccount?.syncOpenRouterKey?.()), new Promise(resolve => setTimeout(resolve, 3000))]); } catch(e) { console.warn('Account key sync:',e); }"
+)
+if "function novaStartupStep" not in a:
+    marker = "async function boot() {"
+    helper = """function novaStartupFailure(message) {
+  const splash = document.querySelector('#splash');
+  if (!splash) return;
   splash.classList.remove('hide');
-  let retry=$('#nova-startup-retry');
-  if(!retry){
-    retry=document.createElement('button'); retry.id='nova-startup-retry';
-    retry.textContent='Перезапустить NOVA';
-    retry.style.cssText='margin-top:12px;padding:13px 20px;border-radius:16px;border:1px solid #ffffff35;background:rgba(255,255,255,.10);color:#fff;font:inherit';
-    retry.onclick=()=>location.reload(); splash.append(retry);
+  const msg = document.querySelector('#splash-msg');
+  if (msg) msg.textContent = message;
+  let button = document.querySelector('#nova-startup-retry');
+  if (!button) {
+    button = document.createElement('button');
+    button.id = 'nova-startup-retry';
+    button.type = 'button';
+    button.textContent = 'Перезапустить NOVA';
+    button.addEventListener('click', () => location.reload());
+    splash.append(button);
   }
 }
-let novaStartupWatchdog=setTimeout(()=>showStartupFailure('Запуск занял слишком много времени. Проверьте соединение и нажмите «Перезапустить NOVA».'),15000);
+function novaStartupStep(task, label, ms = 9000) {
+  return Promise.race([
+    Promise.resolve(task),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Загрузка: ' + label + ' не ответила за ' + Math.round(ms / 1000) + ' сек.')), ms))
+  ]);
+}
+let novaStartupWatchdog = setTimeout(() => novaStartupFailure('NOVA не завершила запуск. Можно перезапустить приложение.'), 12000);
 
-'''
-    if marker not in a: raise SystemExit("app boot marker missing")
-    a=a.replace(marker,helper+marker,1)
-    a=a.replace("    $('#splash').classList.add('hide');","    clearTimeout(novaStartupWatchdog);\n    $('#splash').classList.add('hide');",1)
-    a=a.replace("    console.error(e);\n    $('#splash-msg').textContent = 'Не удалось открыть локальную базу: ' + (e.message || e) + '. Выйдите из режима инкогнито и обновите страницу.';","    clearTimeout(novaStartupWatchdog);\n    console.error(e);\n    showStartupFailure('Не удалось запустить NOVA: ' + (e.message || e) + '. Нажмите «Перезапустить NOVA».');",1)
+"""
+    if marker not in a:
+        raise SystemExit("Could not locate app startup function")
+    a = a.replace(marker, helper + marker, 1)
+    for old, new in [
+        ("    await openDB();", "    await novaStartupStep(openDB(), 'локальная база');"),
+        ("    await loadSettings();", "    await novaStartupStep(loadSettings(), 'настройки');"),
+        ("    await initChat();", "    await novaStartupStep(initChat(), 'чат');")
+    ]:
+        if old not in a:
+            raise SystemExit("Missing startup step: " + old)
+        a = a.replace(old, new, 1)
+    old = "    $('#splash').classList.add('hide');"
+    new = "    clearTimeout(novaStartupWatchdog);\n    window.dispatchEvent(new Event('nova:ready'));\n    $('#splash').classList.add('hide');"
+    if old not in a:
+        raise SystemExit("Could not locate startup success handler")
+    a = a.replace(old, new, 1)
+    old = "    console.error(e);\n    $('#splash-msg').textContent = 'Не удалось открыть локальную базу: ' + (e.message || e) + '. Выйдите из режима инкогнито и обновите страницу.';"
+    new = "    clearTimeout(novaStartupWatchdog);\n    console.error(e);\n    novaStartupFailure('Не удалось запустить NOVA: ' + (e.message || e));"
+    if old not in a:
+        raise SystemExit("Could not locate startup error handler")
+    a = a.replace(old, new, 1)
 app.write_text(a)
 
-page=html.read_text()
-style=r'''
+page = html.read_text()
+page = re.sub(r'<div class="orb[^"]*"[^>]*></div>',
+              '<div class="nova-wordmark" aria-label="NOVA">NOVA</div>', page)
+style = r'''
 <style id="nova-auth-glass-fix">
-.nova-auth-overlay{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:22px;background:rgba(4,6,18,.78);backdrop-filter:blur(22px) saturate(145%);-webkit-backdrop-filter:blur(22px) saturate(145%)}
-.nova-auth-card{width:min(360px,100%);display:grid;gap:15px;padding:28px 22px;border-radius:28px;border:1px solid rgba(255,255,255,.16);background:linear-gradient(145deg,rgba(35,38,67,.94),rgba(13,15,31,.96));box-shadow:0 24px 80px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.12);color:#fff}
+.nova-wordmark{display:inline-flex;align-items:center;justify-content:center;padding:13px 19px 13px 23px;border-radius:15px;border:1px solid rgba(190,205,255,.23);background:linear-gradient(135deg,rgba(100,87,190,.18),rgba(40,185,205,.08));box-shadow:inset 0 1px rgba(255,255,255,.10),0 12px 35px rgba(0,0,0,.22);font:850 25px/1 system-ui,sans-serif;letter-spacing:.24em;text-indent:.24em;color:#dffaff}
+#splash .nova-wordmark{font-size:30px;padding:17px 23px 17px 27px;animation:novaWordIn .7s cubic-bezier(.2,.8,.2,1) both}
+.welcome .nova-wordmark{font-size:27px;margin-bottom:15px}
+@keyframes novaWordIn{from{opacity:0;transform:translateY(9px);filter:blur(5px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
+.orb{display:none!important}
+.nova-auth-overlay{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:22px;background:rgba(4,6,18,.82);backdrop-filter:blur(24px) saturate(145%);-webkit-backdrop-filter:blur(24px) saturate(145%)}
+.nova-auth-card{width:min(360px,100%);display:grid;gap:14px;padding:27px 22px;border-radius:26px;border:1px solid rgba(255,255,255,.16);background:linear-gradient(145deg,rgba(35,38,67,.96),rgba(13,15,31,.98));box-shadow:0 24px 80px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.12);color:#fff}
+.nova-auth-brand{text-align:center;font:850 27px/1 system-ui;letter-spacing:.25em;text-indent:.25em;color:#dffaff;margin:0 0 7px}
+.nova-auth-card input{width:100%;box-sizing:border-box;padding:14px 15px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#fff;font:inherit;outline:none}
+.nova-auth-card input:focus{border-color:#83dce8;box-shadow:0 0 0 3px rgba(83,205,220,.12)}
+.nova-auth-card button{padding:14px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#fff;font:600 14px system-ui}
+.nova-auth-card button[type=submit]{background:linear-gradient(110deg,#6357c9,#267e9b);border-color:transparent}
+.nova-auth-card [data-google-login]{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.2)}
 .nova-auth-status{min-height:1.2em;margin:0;text-align:center;color:#ffb4bd;font-size:13px}
-.nova-google-button{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-family:inherit;font-size:15px;font-weight:600;box-shadow:inset 0 1px rgba(255,255,255,.12)}
-.nova-google-button:disabled{opacity:.65}
-.nova-google-g{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#fff;color:#4285f4;font:bold 17px Arial,sans-serif}
-.orb{width:76px!important;height:76px!important;aspect-ratio:1!important;border-radius:0!important;clip-path:polygon(0 0,28% 0,72% 68%,72% 0,100% 0,100% 100%,72% 100%,28% 32%,28% 100%,0 100%)!important;background:linear-gradient(135deg,#e0fbff 0%,#8b5cf6 48%,#38bdf8 100%)!important;border:0!important;box-shadow:none!important;filter:drop-shadow(0 8px 20px rgba(139,92,246,.42));animation:novaMarkFloat 4.5s ease-in-out infinite}
-@keyframes novaMarkFloat{0%,100%{transform:translateY(0) skewY(0)}50%{transform:translateY(-4px) skewY(-1deg)}}
-.orb:before,.orb:after{content:none!important;display:none!important}
-@media(prefers-reduced-motion:reduce){.orb{animation:none!important}}
+#nova-startup-retry{display:block;margin:18px auto 0;padding:14px 22px;border:1px solid rgba(255,255,255,.28);border-radius:14px;background:linear-gradient(110deg,#6357c9,#267e9b);color:#fff;font:600 15px system-ui}
+@media(prefers-reduced-motion:reduce){.nova-wordmark{animation:none!important}}
 </style>
 '''
-if "nova-auth-glass-fix" not in page: page=page.replace("</head>",style+"\n</head>")
-if "nova-independent-startup-guard" not in page: page=page.replace("</head>","\n<script id=\"nova-independent-startup-guard\">\n(()=>{let resolved=false;const ready=()=>{resolved=true};window.addEventListener('nova:ready',ready);document.addEventListener('DOMContentLoaded',()=>{setTimeout(()=>{if(resolved)return;const splash=document.querySelector('#splash');if(!splash||splash.classList.contains('hide'))return;const msg=document.querySelector('#splash-msg');if(msg)msg.textContent='NOVA не завершила запуск. Проверьте интернет и попробуйте перезапустить приложение.';let btn=document.querySelector('#nova-emergency-retry');if(!btn){btn=document.createElement('button');btn.id='nova-emergency-retry';btn.type='button';btn.textContent='Перезапустить NOVA';btn.style.cssText='display:block;margin:18px auto 0;padding:14px 22px;border:1px solid #ffffff55;border-radius:14px;background:linear-gradient(120deg,#6754d9,#2387a8);color:#fff;font:600 15px system-ui';btn.addEventListener('click',()=>location.reload());splash.appendChild(btn)}splash.classList.remove('hide')},12000)})})();\n</script>\n"+"\n</head>")
+if "nova-auth-glass-fix" not in page:
+    page = page.replace("</head>", style + "\n</head>")
+guard = r'''
+<script id="nova-independent-startup-guard">
+(()=>{const check=()=>{const splash=document.querySelector('#splash');if(!splash||splash.classList.contains('hide'))return;
+const login=document.querySelector('.nova-auth-overlay');if(login){splash.classList.add('hide');return;}
+const msg=document.querySelector('#splash-msg');if(msg)msg.textContent='NOVA не завершила запуск. Попробуйте перезапустить приложение.';
+let btn=document.querySelector('#nova-emergency-retry');if(!btn){btn=document.createElement('button');btn.id='nova-emergency-retry';btn.type='button';btn.textContent='Перезапустить NOVA';btn.style.cssText='display:block;margin:18px auto 0;padding:14px 22px;border:1px solid #ffffff55;border-radius:14px;background:linear-gradient(110deg,#6357c9,#267e9b);color:#fff;font:600 15px system-ui';btn.addEventListener('click',()=>location.reload());splash.appendChild(btn)}};
+window.addEventListener('error',()=>setTimeout(check,0));window.addEventListener('unhandledrejection',()=>setTimeout(check,0));
+document.addEventListener('DOMContentLoaded',()=>setTimeout(check,10000));
+})();
+</script>
+'''
+if "nova-independent-startup-guard" not in page:
+    page = page.replace("</head>", guard + "\n</head>")
 html.write_text(page)
+
 for sw in root.rglob("service-worker.js"):
-    source=sw.read_text()
-    source=re.sub(r"const\s+V\s*=\s*['\"][^'\"]+['\"]", "const V = 'nova-v19'", source, count=1)
+    source = sw.read_text()
+    source = re.sub(r"nova-[A-Za-z0-9_-]*v\d+", "nova-v20", source)
+    source = re.sub(r"nova-ai-liquid-v\d+", "nova-ai-liquid-v20", source)
     sw.write_text(source)
-print("NOVA angular N branding, independent startup recovery, bounded account sync and preserved password/Google login patched.")
+
+print("Replaced all orb artwork with a typographic NOVA wordmark and added bounded startup steps and recovery.")
