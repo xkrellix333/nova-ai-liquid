@@ -181,6 +181,18 @@ s = s.replace("  $('#h-search').addEventListener('input', e => { q = e.target.va
 s = s.replace("    const pn = Object.fromEntries(projects.map(p => [p.id, p.name]));",
 """    const pn = Object.fromEntries(projects.map(p => [p.id, p.name]));
     renderDrawerHistory(list);""")
+s = s.replace(
+    "  await put('conversations', c); return c;",
+    "  await put('conversations', c); document.dispatchEvent(new Event('nova:history-changed')); return c;"
+)
+s = s.replace(
+    "export const touchConversation = c => { c.updatedAt = Date.now(); return put('conversations', c); };",
+    "export const touchConversation = async c => { c.updatedAt = Date.now(); await put('conversations', c); document.dispatchEvent(new Event('nova:history-changed')); };"
+)
+s = s.replace(
+    "  document.querySelector('#d-search')?.addEventListener('input', e => { drawerQuery = e.target.value.trim().toLowerCase(); renderHistory(); });",
+    "  document.querySelector('#d-search')?.addEventListener('input', e => { drawerQuery = e.target.value.trim().toLowerCase(); renderHistory(); });\n  document.addEventListener('nova:history-changed', renderHistory);\n  renderHistory();"
+)
 hist.write_text(s, encoding="utf-8")
 
 # Give the app full height after removing the footer navigation.
