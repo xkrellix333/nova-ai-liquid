@@ -360,6 +360,8 @@ jobs:
           for file in $(find source -type f -name '*.js'); do node --check "$file"; done
           ! grep -q '<nav class="bottom-nav"' "$(find source -name index.html -print -quit)"
           grep -q 'nova-v3-pure-black-liquid' "$(find source -name index.html -print -quit)"
+          python3 scripts/finalize-nova-v3.py
+          for file in $(find source -type f -name '*.js'); do node --check "$file"; done
       - name: Create NOVA typographic launcher icon
         shell: bash
         run: |
@@ -472,6 +474,8 @@ jobs:
           EOF
       - name: Add native voice and Google sign-in bridge
         run: python3 scripts/patch-native-wrapper.py
+      - name: Forward Google OAuth callback into WebView
+        run: python3 scripts/patch-native-wrapper-v3b.py
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
