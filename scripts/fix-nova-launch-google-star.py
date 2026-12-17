@@ -127,7 +127,7 @@ app.write_text(a)
 
 page = html.read_text()
 page = re.sub(r'<div class="orb[^"]*"[^>]*></div>',
-              '<div class="nova-wordmark" aria-label="NOVA"><span class="nova-splash-icon"><svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="60" rx="50" ry="19" transform="rotate(-35 60 60)" fill="none" stroke="#a78bfa" stroke-width="3"/><path d="M60 8 73 47 112 60 73 73 60 112 47 73 8 60 47 47Z" fill="url(#novaSplashStar)"/><defs><linearGradient id="novaSplashStar" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#c4b5fd"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs></svg></span><span class="nova-splash-title">NOVA AI</span></div>', page)
+              '<div class="nova-wordmark" aria-label="NOVA"><span class="nova-splash-icon"><svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="60" rx="50" ry="19" transform="rotate(-35 60 60)" fill="none" stroke="#a78bfa" stroke-width="3"/><path d="M60 8 73 47 112 60 73 73 60 112 47 73 8 60 47 47Z" fill="url(#novaSplashStar)"/><defs><linearGradient id="novaSplashStar" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#c4b5fd"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs></svg></span><span class="nova-splash-title">NOVA AI</span></div>', page, count=1)
 style = r'''
 <style id="nova-auth-glass-fix">
 /* Brand: clean editorial wordmark, no orb, circle, star or badge */
@@ -139,10 +139,13 @@ style = r'''
 #splash .nova-wordmark{animation:novaWordIn .7s cubic-bezier(.2,.8,.2,1) both}
 .welcome .nova-wordmark{margin-bottom:15px}
 /* Remove every legacy circular/orb brand element, including pseudo-art */
-.orb,.orb-wrap,.logo-orb,.nova-orb,.brand-orb,.splash-orb,[class*="orbital"],[class*="star-logo"]{display:none!important;visibility:hidden!important;animation:none!important}
-.orb:before,.orb:after,.orb-wrap:before,.orb-wrap:after{content:none!important;display:none!important}
+.orb-wrap,.logo-orb,.nova-orb,.brand-orb,.splash-orb,[class*="orbital"],[class*="star-logo"]{display:none!important;visibility:hidden!important;animation:none!important}
+.orb-wrap:before,.orb-wrap:after{content:none!important;display:none!important}
 @keyframes novaWordIn{from{opacity:0;transform:translateY(9px);filter:blur(5px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
-.orb{display:none!important}
+.msg.assistant .orb{--s:28px!important;border-radius:10px!important;background:linear-gradient(145deg,rgba(139,92,246,.62),rgba(49,24,92,.92))!important;border:1px solid rgba(210,190,255,.28);box-shadow:0 0 16px rgba(124,58,237,.3),inset 0 1px rgba(255,255,255,.24)!important}
+.msg.assistant .orb:before{inset:23%;border-radius:1px;background:linear-gradient(145deg,#fff,#c4b5fd 55%,#8b5cf6)!important;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);mask:none!important;-webkit-mask:none!important;animation:none!important}
+.msg.assistant .orb:after{inset:-9%;border-radius:13px;background:radial-gradient(circle,rgba(139,92,246,.35),transparent 70%);animation:none!important}
+.voice-active #c-voice{color:#fff!important;box-shadow:0 0 0 4px rgba(139,92,246,.18),0 0 24px rgba(139,92,246,.65)!important;animation:novaPurplePulse 1.3s ease-in-out infinite}
 .nova-auth-overlay{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:22px;background:rgba(4,6,18,.82);backdrop-filter:blur(24px) saturate(145%);-webkit-backdrop-filter:blur(24px) saturate(145%)}
 .nova-auth-card{width:min(360px,100%);display:grid;gap:14px;padding:27px 22px;border-radius:26px;border:1px solid rgba(255,255,255,.16);background:linear-gradient(145deg,rgba(35,38,67,.96),rgba(13,15,31,.98));box-shadow:0 24px 80px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.12);color:#fff}
 .nova-auth-brand{text-align:center;font:850 27px/1 system-ui;letter-spacing:.25em;text-indent:.25em;color:#dffaff;margin:0 0 7px}
