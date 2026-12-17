@@ -236,17 +236,17 @@ js8 = r"""
 (()=> {
  const $=s=>document.querySelector(s);
  function apply(){
-  # Keep menu button in the DOM because the app's startup code binds its click handler.
+  // Keep menu button in the DOM because the app's startup code binds its click handler.
   const menu=$('#menu-btn'); if(menu) menu.setAttribute('aria-hidden','true');
-  # Move reasoning/search controls out of the composer and into a dedicated strip below the header.
+  // Move reasoning/search controls out of the composer and into a dedicated strip below the header.
   const modes=$('.nova-v7-modes'), chat=$('#screen-chat'), scroll=$('#c-scroll');
   if(modes&&chat&&scroll&&modes.parentElement!==chat) chat.insertBefore(modes,scroll);
-  # Restore a proper paperclip and a clear arrow send icon; keep the real file input and handlers intact.
+  // Restore a proper paperclip and a clear arrow send icon; keep the real file input and handlers intact.
   const clip=$('#c-attach');
   if(clip&&!clip.dataset.novaClip){clip.dataset.novaClip='1';clip.style.display='grid';clip.style.visibility='visible';clip.innerHTML='<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m8 12.5 7.1-7.1a3.2 3.2 0 0 1 4.5 4.5l-8.8 8.8a5 5 0 0 1-7.1-7.1l8.5-8.5"/></svg>';}
   const send=$('#c-send');
   if(send&&!send.dataset.novaArrow){send.dataset.novaArrow='1';send.innerHTML='<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';}
-  # Remove any redundant "Ещё" controls from the composer and navigation.
+  // Remove any redundant "Ещё" controls from the composer and navigation.
   document.querySelectorAll('button,a,[role="button"]').forEach(b=>{if((b.textContent||'').trim().toLowerCase()==='ещё'||(b.textContent||'').trim().toLowerCase()==='еще')b.remove();});
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});else apply();
