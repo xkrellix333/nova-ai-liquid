@@ -5,6 +5,26 @@ root=Path("source")
 html=next(root.rglob("index.html"))
 page=html.read_text(encoding="utf-8")
 
+# Final auth repair runs after the v2-v4 scripts, because those legacy
+# patches can rewrite the login template after the earlier auth repair step.
+boot = next(root.rglob("boot.js"))
+b = boot.read_text(encoding="utf-8")
+login_start = b.find("function login(")
+login_end = b.find("\n}", login_start)
+if login_start < 0 or login_end < 0:
+    raise SystemExit("Final auth repair: login() was not found.")
+login_block = b[login_start:login_end]
+if not re.search(r'<button[^>]*data-google-login', login_block):
+    forgot = '<button type="button" data-forgot-password>Забыли пароль?</button>'
+    if forgot not in login_block:
+        forgot = '<button type="button">Забыли пароль?</button>'
+    if forgot not in login_block:
+        raise SystemExit("Final auth repair: forgot-password button not found.")
+    b = b.replace(forgot,
+        '<button type="button" data-google-login>Войти через Google</button>' + forgot, 1)
+boot.write_text(b, encoding="utf-8")
+
+
 # Distinctive NOVA brand mark in the app header and browser/app metadata.
 brand=r'''<div class="nova-brand" aria-label="NOVA AI">
   <span class="nova-brand-icon"><svg viewBox="0 0 48 48" aria-hidden="true">
