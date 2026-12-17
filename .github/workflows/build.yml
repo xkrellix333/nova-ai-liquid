@@ -497,6 +497,38 @@ jobs:
       # v5 UI, launcher branding and in-app speech recognition
       - name: Apply NOVA v5 brand, native speech and refined interface
         run: python3 scripts/apply-nova-v5.py
+      - name: Validate final NOVA JavaScript and authentication form
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("source")
+          boot = next(root.rglob("boot.js"))
+          html = next(root.rglob("index.html"))
+          b = boot.read_text()
+          page = html.read_text()
+          m = re.search(r"function login\\(.*?\\n\\}", b, re.S)
+          if not m:
+              raise SystemExit("NOVA login() function is missing.")
+          form = m.group(0)
+          required = [
+              'name="email"', 'name="pass"', 'value="in"', 'value="up"',
+              'data-google-login', 'data-forgot-password',
+              "f.querySelector('[data-google-login]').onclick",
+              "f.querySelector('[data-forgot-password]').onclick"
+          ]
+          missing = [item for item in required if item not in form]
+          if missing:
+              raise SystemExit("Broken NOVA login form; missing: " + ", ".join(missing))
+          if "novaai://auth-callback" not in b or "grant_type=pkce" not in b:
+              raise SystemExit("NOVA authentication callback handler is incomplete.")
+          if 'id="nova-auth-glass-fix"' not in page or 'nova-splash-icon' not in page:
+              raise SystemExit("NOVA reference branding styles are missing.")
+          print("NOVA auth form, email registration, Google button, callback and branding checks passed.")
+          PY
+          find source -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do node --check "$file"; done
       - name: Repair and validate Android manifest
         run: python3 scripts/repair-native-manifest-v3.py
       - name: Set up Gradle
