@@ -34,6 +34,23 @@ if old in b:
 forgot_markup = '<button type="button">Забыли пароль?</button>'
 if forgot_markup in b:
     b = b.replace(forgot_markup, '<button type="button" data-forgot-password>Забыли пароль?</button>', 1)
+# Ensure the Google button is actually present in the login form.
+# Earlier builds could contain its event handler without its HTML element,
+# which throws during login() and prevents email registration from appearing.
+login_start = b.find("function login(")
+login_end = b.find("\\n}", login_start)
+if login_start < 0 or login_end < 0:
+    raise SystemExit("Could not inspect the login form markup.")
+login_block = b[login_start:login_end]
+if not re.search(r'<button[^>]*data-google-login', login_block):
+    forgot_button = '<button type="button" data-forgot-password>Забыли пароль?</button>'
+    if forgot_button not in login_block:
+        forgot_button = '<button type="button">Забыли пароль?</button>'
+    if forgot_button not in login_block:
+        raise SystemExit("Could not locate the password recovery button for Google button insertion.")
+    b = b.replace(forgot_button,
+        '<button type="button" data-google-login>Войти через Google</button>' + forgot_button, 1)
+
 old_recovery_handler = "f.querySelector('button[type=button]').onclick = async () => {"
 if old_recovery_handler in b:
     b = b.replace(old_recovery_handler, "f.querySelector('[data-forgot-password]').onclick = async () => {", 1)
