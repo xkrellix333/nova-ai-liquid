@@ -20,7 +20,7 @@ if "<title>NOVA AI</title>" not in page:
 if 'id="nova-v5-fluid-glass"' not in page:
     page=page.replace("</head>",r"""
 <style id="nova-v5-fluid-glass">
-:root{--nova-font:Inter,"SF Pro Display","Segoe UI",Roboto,Arial,sans-serif}
+:root{--nova-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
 html,body,button,input,textarea,select{font-family:var(--nova-font)!important;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .nova-topbar{gap:9px!important}
 .nova-brand{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;color:#f7f2ff;font-size:15px;font-weight:650;letter-spacing:-.035em}
@@ -54,7 +54,11 @@ html,body,button,input,textarea,select{font-family:var(--nova-font)!important;-w
 if 'id="nova-reference-design"' not in page:
     reference_css = r"""
 <style id="nova-reference-design">
-:root{color-scheme:dark;--nova-purple:#7c3aed;--nova-violet:#a855f7;--nova-lilac:#c4b5fd;--nova-night:#070610}
+:root{color-scheme:dark;--nova-purple:#7c3aed;--nova-violet:#a855f7;--nova-lilac:#c4b5fd;--nova-night:#070610;--nova-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+html,body,button,input,textarea,select{font-family:var(--nova-font)!important;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{font-size:15px;line-height:1.5;letter-spacing:-.012em}
+h1,h2,h3,h4,b,strong{font-weight:650;letter-spacing:-.025em}
+small,.muted,.hint{letter-spacing:0}
 html,body{background-color:#070610!important}
 body{background-image:radial-gradient(ellipse 70% 38% at 4% -4%,rgba(88,28,190,.35),transparent 72%),radial-gradient(ellipse 60% 34% at 100% 72%,rgba(91,33,182,.2),transparent 72%),radial-gradient(ellipse 90% 28% at 40% 110%,rgba(124,58,237,.17),transparent 72%),linear-gradient(155deg,#090714,#05050d 62%,#0c0719)!important;background-attachment:fixed!important}
 .nova-topbar,.topbar,header{background:rgba(8,7,18,.74)!important;border-color:rgba(190,155,255,.12)!important;backdrop-filter:blur(30px) saturate(170%)!important;-webkit-backdrop-filter:blur(30px) saturate(170%)!important}
