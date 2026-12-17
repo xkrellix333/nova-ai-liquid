@@ -227,7 +227,13 @@ nav8 = '''<nav class="bottom-nav nova-bottom-nav" aria-label="Основная �
   <button class="nav-item" data-go="memory"><svg class="i"><use href="#i-brain"/></svg><span>Память</span></button>
   <button class="nav-item" data-go="settings"><svg class="i"><use href="#i-settings"/></svg><span>Настройки</span></button>
 </nav>'''
-page, nav_count = re.subn(r'<nav\b[^>]*class="[^"]*bottom-nav[^"]*"[^>]*>.*?</nav>', lambda m: nav8, page, count=1, flags=re.S)
+nav_start = page.find('<nav class="nova-bottom-nav"')
+if nav_start < 0:
+    nav_start = page.find('<nav class="bottom-nav"')
+nav_end = page.find('</nav>', nav_start) + len('</nav>') if nav_start >= 0 else 0
+nav_count = 1 if nav_start >= 0 and nav_end >= len('</nav>') else 0
+if nav_count:
+    page = page[:nav_start] + nav8 + page[nav_end:]
 if nav_count != 1:
     raise SystemExit("Could not locate bottom navigation for v8 redesign")
 
