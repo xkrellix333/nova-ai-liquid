@@ -49,6 +49,37 @@ html,body,button,input,textarea,select{font-family:var(--nova-font)!important;-w
 @media(prefers-reduced-motion:reduce){.msg.assistant,.msg.user{animation:none!important}*{scroll-behavior:auto!important}}
 </style>
 </head>""")
+
+# Reference-screen visual pass: deep violet glass, luminous orbit mark, soft wave lighting.
+if 'id="nova-reference-design"' not in page:
+    reference_css = r"""
+<style id="nova-reference-design">
+:root{color-scheme:dark;--nova-purple:#7c3aed;--nova-violet:#a855f7;--nova-lilac:#c4b5fd;--nova-night:#070610}
+html,body{background-color:#070610!important}
+body{background-image:radial-gradient(ellipse 70% 38% at 4% -4%,rgba(88,28,190,.35),transparent 72%),radial-gradient(ellipse 60% 34% at 100% 72%,rgba(91,33,182,.2),transparent 72%),radial-gradient(ellipse 90% 28% at 40% 110%,rgba(124,58,237,.17),transparent 72%),linear-gradient(155deg,#090714,#05050d 62%,#0c0719)!important;background-attachment:fixed!important}
+.nova-topbar,.topbar,header{background:rgba(8,7,18,.74)!important;border-color:rgba(190,155,255,.12)!important;backdrop-filter:blur(30px) saturate(170%)!important;-webkit-backdrop-filter:blur(30px) saturate(170%)!important}
+.card,.settings-card,.settings-api,.settings-group,.bubble,.cbox,.search,.modal,.drawer-panel{background:linear-gradient(145deg,rgba(47,37,72,.72),rgba(19,16,34,.76))!important;border:1px solid rgba(196,181,253,.15)!important;border-radius:22px!important;box-shadow:inset 0 1px rgba(255,255,255,.09),0 14px 38px rgba(0,0,0,.28),0 0 24px rgba(109,40,217,.06)!important;backdrop-filter:blur(25px) saturate(155%)!important;-webkit-backdrop-filter:blur(25px) saturate(155%)!important}
+.msg.assistant .bubble{background:linear-gradient(145deg,rgba(43,35,67,.9),rgba(25,21,42,.84))!important;border-radius:22px!important;border-color:rgba(196,181,253,.16)!important}
+.msg.user .bubble{background:linear-gradient(135deg,rgba(91,33,182,.58),rgba(59,35,105,.7))!important;border:1px solid rgba(196,181,253,.22)!important;border-radius:22px!important}
+input,textarea,select,.in,.tool-input,#c-input{background:rgba(15,12,28,.72)!important;border:1px solid rgba(196,181,253,.2)!important;border-radius:16px!important;color:#f7f2ff!important}
+input:focus,textarea:focus,select:focus,.in:focus,#c-input:focus{border-color:rgba(168,85,247,.8)!important;box-shadow:0 0 0 3px rgba(124,58,237,.18),0 0 22px rgba(124,58,237,.13)!important}
+button,.btn,.icon-btn{border-radius:16px;transition:transform .22s ease,background .22s ease,box-shadow .22s ease}
+.btn.primary,.send,.send-btn{background:linear-gradient(135deg,#9333ea,#6d28d9)!important;border:1px solid rgba(221,214,254,.28)!important;box-shadow:0 5px 22px rgba(124,58,237,.36),inset 0 1px rgba(255,255,255,.28)!important}
+button:active,.btn:active{transform:scale(.97)}
+.settings-group-title,.section-title{color:#c4b5fd!important;letter-spacing:.08em}
+.settings-icon,.tool-icon,.nova-brand-icon{background:linear-gradient(145deg,rgba(139,92,246,.38),rgba(76,29,149,.22))!important;border:1px solid rgba(196,181,253,.28)!important;box-shadow:inset 0 1px rgba(255,255,255,.22),0 0 22px rgba(124,58,237,.2)!important}
+.nova-brand{color:#faf7ff!important;letter-spacing:-.04em}
+.nova-brand b{color:#c4b5fd!important}
+.nova-brand-icon{border-radius:12px!important}
+#drawer,.drawer,.sidebar{background:linear-gradient(160deg,rgba(23,16,42,.96),rgba(7,6,16,.98))!important;border-color:rgba(196,181,253,.14)!important;backdrop-filter:blur(32px)!important}
+.voice-active .orb,.voice-orb,.voice-mic{filter:drop-shadow(0 0 18px rgba(139,92,246,.75))}
+@keyframes novaPurplePulse{0%,100%{box-shadow:0 0 16px rgba(124,58,237,.22)}50%{box-shadow:0 0 34px rgba(124,58,237,.48)}}
+.voice-active .orb{animation:novaPurplePulse 1.5s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style>
+"""
+    page = page.replace("</head>", reference_css + "\\n</head>")
+
 html.write_text(page,encoding="utf-8")
 
 # Settings only show working features; remove dummy integrations, geolocation and "coming soon" rows.
