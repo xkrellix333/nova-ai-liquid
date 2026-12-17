@@ -17,7 +17,7 @@ if start < 0 or end < 0:
 screen = """function screen(html) {
   const el = document.createElement('div');
   el.className = 'nova-auth-overlay';
-  el.innerHTML = '<form class="nova-auth-card"><div class="nova-auth-brand">NOVA</div>' + html + '<p role="status" class="nova-auth-status"></p></form>';
+  el.innerHTML = '<form class="nova-auth-card"><div class="nova-auth-brand"><span class="nova-auth-mark">✦</span><span>NOVA AI</span></div>' + html + '<p role="status" class="nova-auth-status"></p></form>';
   document.body.append(el);
   return { el, f: el.querySelector('form'), say: t => el.querySelector('[role=status]').textContent = t };
 }"""
@@ -148,12 +148,13 @@ style = r'''
 .voice-active #c-voice{color:#fff!important;box-shadow:0 0 0 4px rgba(139,92,246,.18),0 0 24px rgba(139,92,246,.65)!important;animation:novaPurplePulse 1.3s ease-in-out infinite}
 .nova-auth-overlay{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:22px;background:rgba(4,6,18,.82);backdrop-filter:blur(24px) saturate(145%);-webkit-backdrop-filter:blur(24px) saturate(145%)}
 .nova-auth-card{width:min(360px,100%);display:grid;gap:14px;padding:27px 22px;border-radius:26px;border:1px solid rgba(255,255,255,.16);background:linear-gradient(145deg,rgba(35,38,67,.96),rgba(13,15,31,.98));box-shadow:0 24px 80px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.12);color:#fff}
-.nova-auth-brand{text-align:center;font:850 27px/1 system-ui;letter-spacing:.25em;text-indent:.25em;color:#dffaff;margin:0 0 7px}
-.nova-auth-card input{width:100%;box-sizing:border-box;padding:14px 15px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#fff;font:inherit;outline:none}
-.nova-auth-card input:focus{border-color:#83dce8;box-shadow:0 0 0 3px rgba(83,205,220,.12)}
-.nova-auth-card button{padding:14px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#fff;font:600 14px system-ui}
-.nova-auth-card button[type=submit]{background:linear-gradient(110deg,#6357c9,#267e9b);border-color:transparent}
-.nova-auth-card [data-google-login]{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.2)}
+.nova-auth-brand{display:flex;align-items:center;justify-content:center;gap:11px;font:650 23px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.055em;color:#f4efff;margin:0 0 8px}
+.nova-auth-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;border:1px solid rgba(210,190,255,.34);background:linear-gradient(145deg,rgba(139,92,246,.5),rgba(49,24,92,.9));box-shadow:inset 0 1px rgba(255,255,255,.25),0 0 24px rgba(124,58,237,.28);color:#f5eaff;font-size:27px;text-shadow:0 0 12px rgba(216,180,254,.8)}
+.nova-auth-card input{width:100%;box-sizing:border-box;padding:14px 15px;border-radius:14px;border:1px solid rgba(196,181,253,.18);background:rgba(15,12,28,.72);color:#fff;font:inherit;outline:none}
+.nova-auth-card input:focus{border-color:#a78bfa;box-shadow:0 0 0 3px rgba(139,92,246,.16)}
+.nova-auth-card button{padding:14px;border-radius:14px;border:1px solid rgba(196,181,253,.2);background:rgba(255,255,255,.07);color:#fff;font:600 14px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.nova-auth-card button[type=submit]{background:linear-gradient(135deg,#9333ea,#6d28d9);border-color:rgba(221,214,254,.24);box-shadow:0 5px 18px rgba(124,58,237,.28)}
+.nova-auth-card [data-google-login]{background:linear-gradient(145deg,rgba(139,92,246,.18),rgba(49,24,92,.24));border:1px solid rgba(196,181,253,.22)}
 .nova-auth-status{min-height:1.2em;margin:0;text-align:center;color:#ffb4bd;font-size:13px}
 #nova-startup-retry{display:block;margin:18px auto 0;padding:14px 22px;border:1px solid rgba(255,255,255,.28);border-radius:14px;background:linear-gradient(110deg,#6357c9,#267e9b);color:#fff;font:600 15px system-ui}
 @media(prefers-reduced-motion:reduce){.nova-wordmark{animation:none!important}}
