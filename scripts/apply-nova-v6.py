@@ -168,3 +168,145 @@ if native.exists():
         n = n.replace("    super.onCreate(state);", "    super.onCreate(state);\n    enterImmersiveMode();", 1)
         n = n.replace("  @Override public void onBackPressed() {", "  @Override public void onWindowFocusChanged(boolean hasFocus) { super.onWindowFocusChanged(hasFocus); if (hasFocus) enterImmersiveMode(); }\n\n  @Override public void onBackPressed() {", 1)
         native.write_text(n, encoding="utf-8")
+
+
+// NOVA v8: true black canvas, compact navigation, restored attachments,
+// relocated modes, a clearer star mark and a more useful settings presentation.
+css8 = r"""
+<style id="nova-v8-black-clean">
+:root{color-scheme:dark;--nv-line:rgba(255,255,255,.10);--nv-muted:#92929b}
+html,body,#app,main,.screen,#screen-chat,#c-scroll{background:#000!important}
+body{background:#000!important;background-image:none!important}
+body:before,body:after{display:none!important}
+#menu-btn{display:none!important}
+.topbar{background:#000!important;border:0!important;box-shadow:none!important}
+.topbar .ttl{margin-left:14px!important}
+.nova-bottom-nav,.bottom-nav{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;background:#080808!important;border-top:1px solid #242424!important;backdrop-filter:blur(18px)!important}
+.bottom-nav [data-go="chat"],.bottom-nav [data-go="tools"]{display:none!important}
+.bottom-nav [data-go="settings"]{display:flex!important}
+.bottom-nav .nav-item{border-radius:12px!important;background:transparent!important;box-shadow:none!important}
+.bottom-nav .nav-item.active{background:#191919!important;color:#fff!important}
+#c-attach{display:grid!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+#c-image{display:none!important}
+#c-attach svg{width:21px!important;height:21px!important;stroke-width:1.8!important}
+.composer .cbox,#c-input-wrap,#composer{background:#101010!important;border:1px solid #292929!important;border-radius:18px!important;box-shadow:none!important}
+#c-input{background:transparent!important;color:#fff!important}
+#c-send,.send:not(.stop){width:42px!important;height:42px!important;min-width:42px!important;border-radius:13px!important;background:#f4f4f5!important;color:#080808!important;box-shadow:none!important;display:grid!important;place-items:center!important}
+#c-send svg{width:21px!important;height:21px!important;stroke:#080808!important;fill:none!important;stroke-width:2.2!important}
+#c-send svg path{stroke:#080808!important}
+.nova-v7-modes{order:-1!important;display:flex!important;justify-content:flex-start!important;gap:8px!important;padding:9px 14px 7px!important;margin:0!important;background:#000!important;border-bottom:1px solid #171717!important}
+.nova-v7-modes button{background:#111!important;border:1px solid #292929!important;color:#cfcfcf!important;border-radius:10px!important;padding:7px 12px!important;font-size:12px!important}
+.nova-v7-modes button[aria-pressed="true"]{background:#252525!important;border-color:#777!important;color:#fff!important}
+#screen-chat{display:flex!important;flex-direction:column!important;min-height:0!important}
+#screen-chat .c-scroll{flex:1 1 auto!important;min-height:0!important}
+#screen-chat .composer{flex:none!important}
+.orb,.d-head .orb,.welcome .orb{border-radius:13px!important;overflow:visible!important;background:linear-gradient(145deg,#333,#090909 68%)!important;border:1px solid #555!important;box-shadow:0 0 18px #ffffff12,inset 0 1px #ffffff33!important;position:relative!important}
+.orb:before{content:""!important;position:absolute!important;inset:22%!important;background:#fff!important;clip-path:polygon(50% 0,61% 38%,100% 50%,61% 62%,50% 100%,39% 62%,0 50%,39% 38%)!important;filter:drop-shadow(0 0 5px #fff)!important;opacity:1!important;z-index:3!important}
+.orb:after{display:none!important}
+.d-head .orb{width:44px!important;height:44px!important}
+.settings-card,.settings-group,#s-body>.card,#s-body>.row-card{background:#0d0d0d!important;border:1px solid #292929!important;border-radius:14px!important;box-shadow:none!important;padding:16px!important}
+#s-body{gap:11px!important}
+#s-body .sec{color:#a1a1aa!important;font-size:12px!important;letter-spacing:.08em!important;text-transform:uppercase!important;padding:12px 4px 2px!important}
+#s-body .btn{border-radius:10px!important}
+#s-body .in{background:#151515!important;border:1px solid #303030!important;border-radius:10px!important;color:#fff!important;padding:12px!important}
+#s-body .sw{accent-color:#fff!important;width:42px!important;height:22px!important}
+#s-body small{color:#999!important;line-height:1.45!important}
+@media(prefers-reduced-motion:no-preference){
+ .bottom-nav .nav-item,.nova-v7-modes button,#c-send,.composer .cbox{transition:transform .34s cubic-bezier(.2,.8,.2,1),background .28s ease,border-color .28s ease!important}
+ .bottom-nav .nav-item:active,#c-send:active{transform:scale(.96)!important}
+}
+</style>
+"""
+if 'id="nova-v8-black-clean"' not in page:
+    page = page.replace("</head>", css8 + "\n</head>")
+
+# Replace bottom navigation markup while preserving delegated data-go routing.
+nav8 = '''<nav class="bottom-nav nova-bottom-nav" aria-label="Основная навигация">
+  <button class="nav-item" data-go="history"><svg class="i"><use href="#i-history"/></svg><span>История</span></button>
+  <button class="nav-item" data-go="projects"><svg class="i"><use href="#i-folder"/></svg><span>Проекты</span></button>
+  <button class="nav-item" data-go="memory"><svg class="i"><use href="#i-brain"/></svg><span>Память</span></button>
+  <button class="nav-item" data-go="settings"><svg class="i"><use href="#i-settings"/></svg><span>Настройки</span></button>
+</nav>'''
+page, nav_count = re.subn(r'<nav class="bottom-nav"[^>]*>.*?</nav>', lambda m: nav8, page, count=1, flags=re.S)
+if nav_count != 1:
+    raise SystemExit("Could not locate bottom navigation for v8 redesign")
+
+js8 = r"""
+<script id="nova-v8-clean-controls">
+(()=> {
+ const $=s=>document.querySelector(s);
+ function apply(){
+  // Keep menu button in the DOM because the app's startup code binds its click handler.
+  const menu=$('#menu-btn'); if(menu) menu.setAttribute('aria-hidden','true');
+  // Move reasoning/search controls out of the composer and into a dedicated strip below the header.
+  const modes=$('.nova-v7-modes'), chat=$('#screen-chat'), scroll=$('#c-scroll');
+  if(modes&&chat&&scroll&&modes.parentElement!==chat) chat.insertBefore(modes,scroll);
+  // Restore a proper paperclip and a clear arrow send icon; keep the real file input and handlers intact.
+  const clip=$('#c-attach');
+  if(clip){clip.style.display='grid';clip.style.visibility='visible';clip.innerHTML='<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m8 12.5 7.1-7.1a3.2 3.2 0 0 1 4.5 4.5l-8.8 8.8a5 5 0 0 1-7.1-7.1l8.5-8.5"/></svg>';}
+  const send=$('#c-send');
+  if(send&&!send.dataset.novaArrow){send.dataset.novaArrow='1';send.innerHTML='<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';}
+  // Remove any redundant "Ещё" controls from the composer and navigation.
+  document.querySelectorAll('button,a,[role="button"]').forEach(b=>{if((b.textContent||'').trim().toLowerCase()==='ещё'||(b.textContent||'').trim().toLowerCase()==='еще')b.remove();});
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});else apply();
+ new MutationObserver(apply).observe(document.documentElement,{childList:true,subtree:true});
+ setTimeout(()=>{},0);
+})();
+</script>
+"""
+if 'id="nova-v8-clean-controls"' not in page:
+    page = page.replace("</body>", js8 + "\n</body>")
+html.write_text(page, encoding="utf-8")
+
+# Add useful, persistent appearance controls to the existing settings screen.
+settings_file = next(root.rglob("settings.js"))
+st = settings_file.read_text(encoding="utf-8")
+if "novaAppearanceSettings" not in st:
+    st = st.replace(
+        "export function renderSettings() {",
+        """export function renderSettings() {
+  const appearance = h('div', { class: 'card novaAppearanceSettings' },
+    h('b', {}, 'Внешний вид'),
+    h('small', {}, 'Чёрная тема включена постоянно. Можно настроить плотность интерфейса.'),
+    h('div', { class: 'sec' }, 'Плотность сообщений'),
+    h('div', { class: 'seg' },
+      ...[['Компактно','compact'],['Обычно','normal'],['Свободно','spacious']].map(([label,value]) =>
+        h('button', { class: 'btn' + ((cache.chatDensity || 'normal') === value ? ' on' : ''),
+          onclick: async () => { await setSetting('chatDensity', value); document.body.dataset.chatDensity=value; renderSettings(); } }, label))),
+    h('div', { class: 'sec' }, 'Поведение'),
+    h('label', { class: 'row-card' }, h('span', { class: 'grow' }, h('b', {}, 'Показывать анимации'), h('small', {}, 'Плавные переходы интерфейса')),
+      h('input', { type: 'checkbox', class: 'sw', checked: cache.animations !== false,
+        onchange: async e => { await setSetting('animations', e.target.checked); document.body.classList.toggle('reduce', !e.target.checked); } }))
+  );
+  document.body.dataset.chatDensity = cache.chatDensity || 'normal';""",
+        1
+    )
+    st = st.replace(
+        "h('div', { class: 'card' }, h('b', {}, 'Размер текста'), seg),",
+        "h('div', { class: 'card' }, h('b', {}, 'Размер текста'), seg),\n    appearance,",
+        1
+    )
+    settings_file.write_text(st, encoding="utf-8")
+
+# Add density presentation rules and invalidate the previous web cache.
+density_css = r"""
+<style id="nova-v8-density">
+body[data-chat-density="compact"] .msg{margin-block:5px!important}
+body[data-chat-density="compact"] .msg .bubble{padding:9px 12px!important}
+body[data-chat-density="normal"] .msg{margin-block:9px!important}
+body[data-chat-density="spacious"] .msg{margin-block:15px!important}
+body[data-chat-density="spacious"] .msg .bubble{padding:16px 17px!important}
+body.reduce *,body.reduce *:before,body.reduce *:after{animation:none!important;transition:none!important}
+</style>
+"""
+if 'id="nova-v8-density"' not in page:
+    page = page.replace("</head>", density_css + "\n</head>")
+    html.write_text(page, encoding="utf-8")
+
+for sw in root.rglob("service-worker.js"):
+    s = sw.read_text(encoding="utf-8")
+    s = re.sub(r"nova-ai-v\d+", "nova-ai-v20", s)
+    s = re.sub(r"nova-ai-liquid-v\d+", "nova-ai-liquid-v20", s)
+    sw.write_text(s, encoding="utf-8")
+print("NOVA v8 black clean UI applied")
