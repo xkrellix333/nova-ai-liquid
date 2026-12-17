@@ -115,10 +115,10 @@ nav = """<nav class="nova-bottom-nav" aria-label="Основная навига�
   </button>
 </nav>"""
 if 'class="nova-bottom-nav"' not in page:
-    anchor = "</main>\n\n</div>\n\n<div id=\\"scrim\\">"
+    anchor = '</main>\n\n</div>\n\n<div id="scrim">'
     if anchor not in page:
         raise SystemExit("Could not locate app footer insertion point for NOVA navigation.")
-    page = page.replace(anchor, "</main>\n" + nav + "\n</div>\n\n<div id=\\"scrim\\">", 1)
+    page = page.replace(anchor, '</main>\n' + nav + '\n</div>\n\n<div id="scrim">', 1)
 nav_css = r"""
 .nova-topbar .ttl{display:none!important}
 .nova-bottom-nav{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 12px calc(8px + env(safe-area-inset-bottom));padding:7px;min-height:66px;border:1px solid rgba(202,180,255,.18);border-radius:24px;background:linear-gradient(145deg,rgba(34,26,54,.88),rgba(13,11,25,.86));box-shadow:inset 0 1px rgba(255,255,255,.12),0 12px 36px rgba(0,0,0,.28),0 0 26px rgba(109,40,217,.08);backdrop-filter:blur(30px) saturate(175%);-webkit-backdrop-filter:blur(30px) saturate(175%)}
