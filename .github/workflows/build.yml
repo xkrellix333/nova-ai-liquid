@@ -69,6 +69,12 @@ jobs:
           new = """  const { getSetting } = await import('./settings.js');
             const apiKey = getSetting('openrouterKey');
             if (!apiKey) throw new Error('Добавьте OpenRouter API-ключ в Настройках.');
+            const assistantStyle = getSetting('assistantStyle') || 'default';
+            const styleGuide = assistantStyle === 'concise'
+              ? 'Отвечай максимально кратко, оставляя только важное.'
+              : assistantStyle === 'friendly'
+                ? 'Отвечай дружелюбно и естественно, но без фамильярности и лишних отступлений.'
+                : 'Отвечай ясно, спокойно и сбалансированно по длине.';
             if (path === 'vision' && media?.type === 'application/pdf') throw new Error('Для этой версии подключите PDF как текстовый файл.');
             const content = path === 'vision'
               ? [{ type: 'text', text: text || 'Что изображено на фото?' }, { type: 'image_url', image_url: { url: `data:${payload.image.mimeType};base64,${payload.image.data}` } }]
@@ -76,7 +82,7 @@ jobs:
             const request = await fetch('https://openrouter.ai/api/v1/chat/completions', {
               method: 'POST', signal,
               headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'HTTP-Referer': 'https://github.com/xkrellix333/nova-ai-liquid', 'X-Title': 'NOVA AI' },
-              body: JSON.stringify({ model: 'openrouter/free', messages: [{ role: 'system', content: `Ты — NOVA AI, точный и доброжелательный помощник. Если пользователь обращается с учебным заданием, работай как сильный школьный репетитор: сначала внимательно разбери полное условие и все данные; решай на уровне класса пользователя; отвечай на языке задания; выполняй каждый пункт; проверяй вычисления, факты, орфографию и единицы измерения перед ответом. Для задач показывай понятное решение и итог. Для геометрии называй основания каждого вывода и не пропускай доказательства. Для языковых упражнений сохраняй исходные слова и формулировки, не додумывай отсутствующий текст. Если пользователь указывает учебник, страницу или номер упражнения, не выдумывай содержание страницы: попроси фото/текст, если его нет в диалоге. Никогда не придумывай цитаты, номера страниц, источники или ответы. Если данных недостаточно или изображение неразборчиво, прямо укажи, что именно нужно уточнить. В конце тихо перепроверь полноту и правильность. Для обычных несвязанных с учёбой запросов отвечай как универсальный ассистент. Пиши ясно, без лишней воды.` }, ...(path === 'vision' ? [{ role: 'user', content }] : content)], stream: true })
+              body: JSON.stringify({ model: 'openrouter/free', messages: [{ role: 'system', content: `Ты — NOVA AI, точный и доброжелательный помощник. Если пользователь обращается с учебным заданием, работай как сильный школьный репетитор: сначала внимательно разбери полное условие и все данные; решай на уровне класса пользователя; отвечай на языке задания; выполняй каждый пункт; проверяй вычисления, факты, орфографию и единицы измерения перед ответом. Для задач показывай понятное решение и итог. Для геометрии называй основания каждого вывода и не пропускай доказательства. Для языковых упражнений сохраняй исходные слова и формулировки, не додумывай отсутствующий текст. Если пользователь указывает учебник, страницу или номер упражнения, не выдумывай содержание страницы: попроси фото/текст, если его нет в диалоге. Никогда не придумывай цитаты, номера страниц, источники или ответы. Если данных недостаточно или изображение неразборчиво, прямо укажи, что именно нужно уточнить. В конце тихо перепроверь полноту и правильность. Для обычных несвязанных с учёбой запросов отвечай как универсальный ассистент. Пиши ясно, без лишней воды. ${styleGuide}` }, ...(path === 'vision' ? [{ role: 'user', content }] : content)], stream: true })
             });
             if (!request.ok) {
               const err = await request.json().catch(() => ({}));
@@ -538,6 +544,8 @@ jobs:
               raise SystemExit("NOVA authentication callback handler is incomplete.")
           if 'id="nova-auth-glass-fix"' not in page or 'nova-splash-icon' not in page or 'id="nova-reference-design"' not in page:
               raise SystemExit("NOVA reference branding styles are missing from the packaged APK assets.")
+          if 'class="nova-bottom-nav"' not in page or 'id="nova-reference-bottom-navigation"' not in page:
+              raise SystemExit("NOVA liquid bottom navigation is missing from the packaged APK assets.")
           print("NOVA auth form, email registration, Google button, callback and branding checks passed.")
           PY
           find source -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do node --check "$file"; done
