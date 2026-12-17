@@ -104,6 +104,38 @@ button:active,.btn:active{transform:scale(.97)}
 """
     page = page.replace("</head>", reference_css + "\n</head>")
 
+# Reference layout: two-button glass navigation on the bottom edge.
+page = page.replace('</div><b>NOVA AI</b><p id="splash-msg">', '</div><p id="splash-msg">', 1)
+nav = """<nav class="nova-bottom-nav" aria-label="Основная навигация">
+  <button type="button" data-go="chat" aria-label="Чат">
+    <svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Чат</span>
+  </button>
+  <button type="button" data-go="settings" aria-label="Настройки">
+    <svg class="i" aria-hidden="true"><use href="#i-settings"/></svg><span>Настройки</span>
+  </button>
+</nav>"""
+if 'class="nova-bottom-nav"' not in page:
+    anchor = "</main>\\n\\n</div>\\n\\n<div id=\\"scrim\\">"
+    if anchor not in page:
+        raise SystemExit("Could not locate app footer insertion point for NOVA navigation.")
+    page = page.replace(anchor, "</main>\\n" + nav + "\\n</div>\\n\\n<div id=\\"scrim\\">", 1)
+nav_css = r"""
+.nova-topbar .ttl{display:none!important}
+.nova-bottom-nav{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 12px calc(8px + env(safe-area-inset-bottom));padding:7px;min-height:66px;border:1px solid rgba(202,180,255,.18);border-radius:24px;background:linear-gradient(145deg,rgba(34,26,54,.88),rgba(13,11,25,.86));box-shadow:inset 0 1px rgba(255,255,255,.12),0 12px 36px rgba(0,0,0,.28),0 0 26px rgba(109,40,217,.08);backdrop-filter:blur(30px) saturate(175%);-webkit-backdrop-filter:blur(30px) saturate(175%)}
+.nova-bottom-nav [data-go]{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-width:0;min-height:50px;border:1px solid transparent;border-radius:17px;color:rgba(232,226,248,.64);font-size:11px;font-weight:560;letter-spacing:.01em;transition:background .22s ease,color .22s ease,box-shadow .22s ease,transform .22s ease}
+.nova-bottom-nav [data-go] .i{width:21px;height:21px}
+.nova-bottom-nav [data-go].active{color:#fff;border-color:rgba(210,190,255,.24);background:linear-gradient(135deg,rgba(139,92,246,.38),rgba(91,33,182,.24));box-shadow:inset 0 1px rgba(255,255,255,.2),0 4px 18px rgba(124,58,237,.22)}
+.nova-bottom-nav [data-go]:active{transform:scale(.97)}
+body.kb .nova-bottom-nav{display:none!important}
+body.drawer .nova-bottom-nav{pointer-events:none;opacity:.55}
+#splash .nova-wordmark{gap:18px}
+#splash .nova-splash-icon{width:124px;height:124px;border-radius:32px}
+#splash .nova-splash-icon svg{width:98px;height:98px}
+"""
+if "nova-reference-bottom-navigation" not in page:
+    nav_css = '<style id="nova-reference-bottom-navigation">\\n' + nav_css + '\\n</style>\\n'
+    page = page.replace("</head>", nav_css + "</head>", 1)
+
 html.write_text(page,encoding="utf-8")
 
 # Settings only show working features; remove dummy integrations, geolocation and "coming soon" rows.
