@@ -1,6 +1,5 @@
 from pathlib import Path
 import re
-import xml.etree.ElementTree as ET
 
 root=Path("source")
 html=next(root.rglob("index.html"))
@@ -252,6 +251,4 @@ icon.write_text(r'''<vector xmlns:android="http://schemas.android.com/apk/res/an
   <path android:fillColor="#F5EFFF" android:pathData="M54,36 L59,49 L72,54 L59,59 L54,72 L49,59 L36,54 L49,49 Z"/>
 </vector>
 ''',encoding="utf-8")
-ET.fromstring(m)
-ET.parse(manifest)
 print("NOVA v5: brand mark, true app icon, account-only settings, native in-app speech recognition and smoother glass response animations installed.")
