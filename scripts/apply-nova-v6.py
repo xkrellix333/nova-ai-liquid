@@ -73,3 +73,98 @@ html.write_text(page,encoding="utf-8")
 for sw in root.rglob("service-worker.js"):
  s=sw.read_text(encoding="utf-8"); sw.write_text(re.sub(r"v\\d+","v18",s),encoding="utf-8")
 print("NOVA v6 interface patch applied")
+
+
+
+# NOVA v7 refinements: full-screen native wrapper, restrained rounded geometry,
+# low-cost motion, real OpenRouter reasoning/search modes, and local auto-memory.
+css7 = r"""
+<style id="nova-v7-refined-fullscreen">
+html,body{width:100%;height:100%;min-height:100%;margin:0!important;padding:0!important;overflow:hidden!important;background:#090711!important}
+body{background:radial-gradient(ellipse 70% 40% at 50% -12%,rgba(111,61,191,.27),transparent 72%),linear-gradient(155deg,#0d0918,#080611 70%,#10091a)!important}
+body:before,body:after{display:none!important}
+#app{width:100%!important;height:100dvh!important;min-height:100dvh!important;margin:0!important;padding:0!important;max-width:none!important}
+.nova-bottom-nav,#nova-reference-bottom-navigation,.bottom-nav{display:none!important}
+.nova-topbar,.topbar,header{padding-left:max(14px,env(safe-area-inset-left))!important;padding-right:max(14px,env(safe-area-inset-right))!important;margin-left:0!important;border-left:0!important}
+#app,.screen,main{border-left:0!important;outline:0!important}
+#drawer{border-left:0!important;border-radius:0 18px 18px 0!important}
+.card,.settings-card,.settings-api,.settings-group,.bubble,.cbox,.search,.modal,.drawer-panel,.liquid-glass{border-radius:14px!important;border:1px solid rgba(205,185,255,.16)!important;background:linear-gradient(145deg,rgba(49,39,70,.68),rgba(20,16,31,.82))!important;box-shadow:inset 0 1px rgba(255,255,255,.10),0 8px 24px rgba(0,0,0,.24)!important;backdrop-filter:blur(12px) saturate(125%)!important}
+button,.btn,.icon-btn,.nav-item{border-radius:12px!important;transition:transform .38s cubic-bezier(.22,1,.36,1),background-color .32s ease,border-color .32s ease,box-shadow .32s ease!important}
+button:active,.btn:active,.icon-btn:active{transform:scale(.965)!important}
+#c-attach,#c-image{display:none!important}
+#c-send,.send{width:42px!important;height:42px!important;min-width:42px!important;border-radius:12px!important;display:grid!important;place-items:center!important;background:linear-gradient(145deg,#b78aff,#773be0)!important;box-shadow:0 4px 16px rgba(128,75,224,.28),inset 0 1px rgba(255,255,255,.35)!important;align-self:center!important}
+#c-input{border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important}
+.nova-feature-chips{justify-content:flex-start!important;gap:8px!important;padding:0 2px 9px!important}
+.nova-feature-chips button{border-radius:11px!important;padding:8px 11px!important;background:rgba(47,36,68,.76)!important;border:1px solid rgba(205,185,255,.16)!important;color:#e7dcff!important}
+.nova-feature-chips button[aria-pressed="true"]{background:rgba(126,79,198,.34)!important;border-color:rgba(190,155,255,.5)!important}
+#drawer{transition:transform .46s cubic-bezier(.22,1,.36,1),opacity .36s ease!important;will-change:transform}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+"""
+if 'id="nova-v7-refined-fullscreen"' not in page:
+    page = page.replace("</head>", css7 + "\n</head>")
+
+js7 = r"""
+<script id="nova-v7-modes-memory">
+(()=>{
+ const $=s=>document.querySelector(s);
+ const read=()=>{try{return JSON.parse(localStorage.getItem('nova_auto_memory_v1')||'[]')}catch{return []}};
+ const write=v=>{try{localStorage.setItem('nova_auto_memory_v1',JSON.stringify(v.slice(-15)))}catch{}};
+ window.NOVA_MODES=window.NOVA_MODES||{search:false,reasoning:false};
+ function setup(){
+  const c=$('#c-input-wrap')||$('#composer')||$('.composer')||$('.cbox');
+  if(c&&!$('.nova-v7-modes')){
+   const row=document.createElement('div');row.className='nova-feature-chips nova-v7-modes';
+   row.innerHTML='<button type="button" data-nova-mode="reasoning" aria-pressed="false">✧ Рассуждение</button><button type="button" data-nova-mode="search" aria-pressed="false">⌕ Поиск</button>';
+   c.parentNode.insertBefore(row,c);
+   row.addEventListener('click',e=>{const b=e.target.closest('[data-nova-mode]');if(!b)return;const k=b.dataset.novaMode;window.NOVA_MODES[k]=!window.NOVA_MODES[k];b.setAttribute('aria-pressed',String(window.NOVA_MODES[k]));});
+  }
+  const list=$('#c-list')||$('#c-scroll')||$('.chat-messages');
+  if(list&&!list.dataset.novaMemoryObserver){
+   list.dataset.novaMemoryObserver='1';
+   const scan=()=>list.querySelectorAll('.msg.user .bubble').forEach(n=>{
+    const t=(n.innerText||'').trim().replace(/\s+/g,' ');
+    if(t.length<12||t.length>350||/(?:парол|api[- ]?ключ|токен|адрес|телефон|болею|диагноз|лекарств|мне \d+ лет|мой возраст)/i.test(t))return;
+    const m=t.match(/(?:я предпочитаю|мне нравится|мне не нравится|я люблю|я не люблю|моя цель|мой проект|я учусь|я изучаю|для меня важно|запомни,?\s*что)\s+[^.!?\n]{3,150}/i);
+    if(m){const a=read(),f=m[0].trim();if(!a.some(x=>x.toLowerCase()===f.toLowerCase())){a.push(f);write(a);}}
+   });
+   new MutationObserver(scan).observe(list,{childList:true,subtree:true});scan();
+  }
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
+ new MutationObserver(setup).observe(document.documentElement,{childList:true,subtree:true});
+})();
+</script>
+"""
+if 'id="nova-v7-modes-memory"' not in page:
+    page = page.replace("</body>", js7 + "\n</body>")
+html.write_text(page, encoding="utf-8")
+
+# Add local preference memories to the model's system prompt.
+if "const novaAutoMemory" not in b:
+    mem = """const novaAutoMemory = (() => { try { const items = JSON.parse(localStorage.getItem('nova_auto_memory_v1') || '[]'); return items.length ? ' Учитывай локально сохранённые предпочтения: ' + items.slice(-15).join('; ') : ''; } catch { return ''; } })();\n            """
+    b = b.replace("const styleGuide = assistantStyle === 'concise'", mem + "const styleGuide = assistantStyle === 'concise'", 1)
+    token = chr(36) + "{styleGuide}"
+    b = b.replace(token + chr(96) + " },", token + chr(36) + "{novaAutoMemory}" + chr(96) + " },", 1)
+
+old = "body: JSON.stringify({ model: 'openrouter/free', messages:"
+new = "body: JSON.stringify({ model: 'openrouter/free', ...(window.NOVA_MODES?.reasoning ? { reasoning: { effort: 'high' } } : {}), ...(window.NOVA_MODES?.search ? { plugins: [{ id: 'web' }] } : {}), messages:"
+if old not in b:
+    raise SystemExit("OpenRouter request body not found")
+b = b.replace(old, new, 1)
+boot.write_text(b, encoding="utf-8")
+
+# Hide Android's status/navigation bars for a true edge-to-edge app view.
+native = Path("web-wrapper/app/src/main/java/com/xkrellix/nova/MainActivity.java")
+if native.exists():
+    n = native.read_text(encoding="utf-8")
+    if "SYSTEM_UI_FLAG_IMMERSIVE_STICKY" not in n:
+        n = n.replace("import android.os.Bundle;", "import android.os.Bundle;\nimport android.view.View;")
+        marker = "  @Override public void onCreate(Bundle state) {"
+        hook = """  private void enterImmersiveMode() {\n    getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);\n    getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);\n    int flags = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;\n    getWindow().getDecorView().setSystemUiVisibility(flags);\n  }\n\n"""
+        if marker not in n:
+            raise SystemExit("MainActivity onCreate not found")
+        n = n.replace(marker, hook + marker, 1)
+        n = n.replace("    super.onCreate(state);", "    super.onCreate(state);\n    enterImmersiveMode();", 1)
+        n = n.replace("  @Override public void onBackPressed() {", "  @Override public void onWindowFocusChanged(boolean hasFocus) { super.onWindowFocusChanged(hasFocus); if (hasFocus) enterImmersiveMode(); }\n\n  @Override public void onBackPressed() {", 1)
+        native.write_text(n, encoding="utf-8")
