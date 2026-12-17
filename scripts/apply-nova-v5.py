@@ -114,11 +114,11 @@ voice.write_text(r'''export function startVoice(input, toast) {
     finish();
   };
   window.novaSpeech=add;
-  window.addEventListener('nova-voice-end',finish);
+  window.addEventListener('nova-voice-end',finish,{once:true});
   window.addEventListener('nova-voice-error',e=>{
     finish();
     toast(e.detail||'Не удалось распознать речь. Попробуйте ещё раз.','error');
-  });
+  },{once:true});
   if(!window.NovaVoice?.start){
     toast('Голосовой ввод доступен в установленном приложении NOVA.','info');
     return;
