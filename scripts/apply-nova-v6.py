@@ -54,7 +54,7 @@ const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelecto
 function run(){
 const drawer=$('#drawer');
 if(drawer) $$('a,button,[role="button"],.drawer-item,.menu-item',drawer).forEach(e=>{const t=txt(e);if(/удал[её]нно|плагины|скоро/.test(t)||/^\s*(\+ чат|p|~)\s*$/i.test(e.textContent||''))e.remove();});
-$$('[data-google-login],.nova-topbar .connect-pill,.nova-topbar #new-btn,#new-btn').forEach(e=>e.remove());
+$('[data-google-login],.nova-topbar .connect-pill').forEach(e=>e.remove()); // Keep #new-btn in the DOM: bindNav() attaches its listener even when CSS hides it.
 const sc=$('#c-scroll')||$('.chat-messages')||$('#messages');
 if(sc&&!sc.querySelector('.msg')&&!sc.querySelector('.nova-welcome')){const w=document.createElement('section');w.className='nova-welcome';w.innerHTML='<div class="nova-welcome-mark">✦</div><h2>👋 Привет! Чем могу помочь сегодня?</h2><p>Я NOVA AI — твой умный помощник</p>';sc.append(w);}
 const comp=$('#c-input-wrap')||$('#composer')||$('.composer')||$('.cbox');
