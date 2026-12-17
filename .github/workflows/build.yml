@@ -335,7 +335,7 @@ jobs:
           APP="$(find source -name app.js -print -quit)"
           # Validate every runtime module after all source patches, not only the startup files.
           find source -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do node --check "$file"; done
-          grep -Fq "f.querySelector('[data-google-login]').onclick" "$BOOT"
+          ! grep -Fq "data-google-login" "$BOOT"
           grep -Fq "f.querySelector('[data-forgot-password]').onclick" "$BOOT"
           ! grep -Fq "f.querySelector('button[type=button]').onclick" "$BOOT"
           grep -Fq "toast, h } from './ui.js';" "$APP"
