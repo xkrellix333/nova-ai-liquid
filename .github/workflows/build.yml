@@ -509,7 +509,7 @@ jobs:
           html = next(root.rglob("index.html"))
           b = boot.read_text()
           page = html.read_text()
-          m = re.search(r"function login\\(.*?\\n\\}", b, re.S)
+          m = re.search(r"function login\(.*?\n\}", b, re.S)
           if not m:
               raise SystemExit("NOVA login() function is missing.")
           form = m.group(0)
