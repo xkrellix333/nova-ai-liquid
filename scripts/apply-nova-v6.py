@@ -170,7 +170,7 @@ if native.exists():
         native.write_text(n, encoding="utf-8")
 
 
-// NOVA v8: true black canvas, compact navigation, restored attachments,
+# NOVA v8: true black canvas, compact navigation, restored attachments,
 // relocated modes, a clearer star mark and a more useful settings presentation.
 css8 = r"""
 <style id="nova-v8-black-clean">
