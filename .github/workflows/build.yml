@@ -513,9 +513,11 @@ jobs:
           if not m:
               raise SystemExit("NOVA login() function is missing.")
           form = m.group(0)
+          if not re.search(r'<button[^>]*data-google-login', form):
+              raise SystemExit("Google button is referenced in JavaScript but missing from the login form HTML.")
           required = [
               'name="email"', 'name="pass"', 'value="in"', 'value="up"',
-              'data-google-login', 'data-forgot-password',
+              'data-forgot-password',
               "f.querySelector('[data-google-login]').onclick",
               "f.querySelector('[data-forgot-password]').onclick"
           ]
