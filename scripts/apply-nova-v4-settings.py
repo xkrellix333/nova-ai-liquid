@@ -108,6 +108,7 @@ _page=_re.sub(r'<button[^>]*data-google-login[^>]*>.*?</button>\s*',"",_page,fla
 _html.write_text(_page,encoding="utf-8")
 _boot=next(_root.rglob("boot.js"))
 _b=_boot.read_text(encoding="utf-8")
+_b=_b.replace('<button type="button" data-google-login>Войти через Google</button>', '')
 _b=_re.sub(r"""f\.querySelector\(['"]\[data-google-login\]['"]\)\.onclick\s*=\s*\(\)\s*=>\s*\{.*?\n\s*\};""","",_b,count=1,flags=_re.S)
 _boot.write_text(_b,encoding="utf-8")
 print("NOVA v5 settings typography polished; Google sign-in removed from the login UI.")
