@@ -112,3 +112,25 @@ _b=_b.replace('<button type="button" data-google-login>Войти через Goo
 _b=_re.sub(r"""f\.querySelector\(['"]\[data-google-login\]['"]\)\.onclick\s*=\s*\(\)\s*=>\s*\{.*?\n\s*\};""","",_b,count=1,flags=_re.S)
 _boot.write_text(_b,encoding="utf-8")
 print("NOVA v5 settings typography polished; Google sign-in removed from the login UI.")
+
+
+# Keep the single OpenRouter key in the signed-in account, not only in local storage.
+_settings=next(_root.rglob("settings.js"))
+_ss=_settings.read_text(encoding="utf-8")
+_ss,n=_re.subn(
+    r"export async function setSetting\(k,v\) \{.*?\n\}",
+    """export async function setSetting(k,v) {
+  cache[k]=v; apply();
+  if(k==='openrouterKey') {
+    if(!window.NovaAccount?.saveOpenRouterKey) throw new Error('Сначала войдите в аккаунт NOVA.');
+    await window.NovaAccount.saveOpenRouterKey(v||'');
+    await put('settings',{key:k,value:''});
+    return;
+  }
+  await put('settings',{key:k,value:v});
+}""",
+    _ss,count=1,flags=_re.S
+)
+if n!=1: raise SystemExit("Could not install persistent account-level API key storage.")
+_settings.write_text(_ss,encoding="utf-8")
+print("OpenRouter key now persists in the signed-in NOVA account until explicitly erased.")
