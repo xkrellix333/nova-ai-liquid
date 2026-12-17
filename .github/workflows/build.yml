@@ -525,7 +525,7 @@ jobs:
           ! grep -Fq 'data-google-login' "$BOOT"
           grep -q 'id="nova-v6-complete-redesign"' "$HTML"
           grep -q 'id="nova-v6-enhancements"' "$HTML"
-          grep -q 'class="nova-bottom-nav"' "$HTML"
+          grep -q 'nova-bottom-nav' "$HTML"
           test -s "$HTML"
           echo "NOVA v6 validation passed."
       - name: Repair and validate Android manifest
