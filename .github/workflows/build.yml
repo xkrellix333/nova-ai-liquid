@@ -429,8 +429,21 @@ jobs:
           android {
             namespace 'com.xkrellix.nova'
             compileSdk 35
-            defaultConfig { applicationId 'com.xkrellix.nova'; minSdk 23; targetSdk 35; versionCode 9; versionName '1.8' }
-            // Android's standard debug signing is used; no private keystore or secrets required.
+            defaultConfig { applicationId 'com.xkrellix.nova'; minSdk 23; targetSdk 35; versionCode 10; versionName '1.9' }
+            signingConfigs {
+              release {
+                storeFile file('nova-upload.jks')
+                storePassword System.getenv('NOVA_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('NOVA_KEY_ALIAS')
+                keyPassword System.getenv('NOVA_KEY_PASSWORD')
+              }
+            }
+            buildTypes {
+              release {
+                signingConfig signingConfigs.release
+                minifyEnabled false
+              }
+            }
           }
           dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
           EOF
@@ -500,13 +513,32 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build APK
+      - name: Restore permanent NOVA signing key
         working-directory: web-wrapper
-        run: gradle --no-daemon --stacktrace assembleDebug
+        env:
+          NOVA_KEYSTORE_BASE64: ${{ secrets.NOVA_KEYSTORE_BASE64 }}
+          NOVA_KEYSTORE_PASSWORD: ${{ secrets.NOVA_KEYSTORE_PASSWORD }}
+          NOVA_KEY_ALIAS: ${{ secrets.NOVA_KEY_ALIAS }}
+          NOVA_KEY_PASSWORD: ${{ secrets.NOVA_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in NOVA_KEYSTORE_BASE64 NOVA_KEYSTORE_PASSWORD NOVA_KEY_ALIAS NOVA_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then echo "::error::Missing GitHub Actions secret: $name"; exit 1; fi
+          done
+          printf '%s' "$NOVA_KEYSTORE_BASE64" | base64 --decode > app/nova-upload.jks
+          test -s app/nova-upload.jks
+      - name: Build signed release APK
+        working-directory: web-wrapper
+        env:
+          NOVA_KEYSTORE_PASSWORD: ${{ secrets.NOVA_KEYSTORE_PASSWORD }}
+          NOVA_KEY_ALIAS: ${{ secrets.NOVA_KEY_ALIAS }}
+          NOVA_KEY_PASSWORD: ${{ secrets.NOVA_KEY_PASSWORD }}
+        run: gradle --no-daemon --stacktrace assembleRelease
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: NOVA-AI-APK
-          path: web-wrapper/app/build/outputs/apk/debug/*.apk
+          path: web-wrapper/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
