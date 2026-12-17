@@ -54,8 +54,17 @@ old="export async function setSetting(k, v) { cache[k] = v; apply(); await put('
 new="""export async function setSetting(k,v) {
   cache[k]=v; apply();
   if(k==='openrouterKey') {
-    if(window.NovaAccount?.saveOpenRouterKey) await window.NovaAccount.saveOpenRouterKey(v||'');
-    await put('settings',{key:k,value:''}); return;
+    if(window.NovaAccount?.saveOpenRouterKey) {
+      // Account storage is authoritative. A local cache write must not turn
+      // a successful remote save into a misleading error notification.
+      await window.NovaAccount.saveOpenRouterKey(v||'');
+      try { await put('settings',{key:k,value:''}); }
+      catch (error) { console.warn('NOVA: account key saved; local cache cleanup skipped.',error); }
+      return;
+    }
+    // When signed out, keep the key locally so it remains available next launch.
+    await put('settings',{key:k,value:v||''});
+    return;
   }
   await put('settings',{key:k,value:v});
 }"""
