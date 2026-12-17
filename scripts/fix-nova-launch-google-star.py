@@ -38,7 +38,7 @@ if forgot_markup in b:
 # Earlier builds could contain its event handler without its HTML element,
 # which throws during login() and prevents email registration from appearing.
 login_start = b.find("function login(")
-login_end = b.find("\\n}", login_start)
+login_end = b.find("\n}", login_start)
 if login_start < 0 or login_end < 0:
     raise SystemExit("Could not inspect the login form markup.")
 login_block = b[login_start:login_end]
@@ -127,14 +127,17 @@ app.write_text(a)
 
 page = html.read_text()
 page = re.sub(r'<div class="orb[^"]*"[^>]*></div>',
-              '<div class="nova-wordmark" aria-label="NOVA">NOVA</div>', page)
+              '<div class="nova-wordmark" aria-label="NOVA"><span class="nova-splash-icon"><svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="60" rx="50" ry="19" transform="rotate(-35 60 60)" fill="none" stroke="#a78bfa" stroke-width="3"/><path d="M60 8 73 47 112 60 73 73 60 112 47 73 8 60 47 47Z" fill="url(#novaSplashStar)"/><defs><linearGradient id="novaSplashStar" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#c4b5fd"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs></svg></span><span class="nova-splash-title">NOVA AI</span></div>', page)
 style = r'''
 <style id="nova-auth-glass-fix">
 /* Brand: clean editorial wordmark, no orb, circle, star or badge */
-.nova-wordmark{position:relative;display:inline-flex;align-items:center;justify-content:center;padding:8px 0 13px;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;font:900 30px/.95 system-ui,sans-serif;letter-spacing:.19em;text-indent:.19em;color:#f3f5ff;text-shadow:0 5px 28px rgba(104,132,255,.22)}
-.nova-wordmark:after{content:"";position:absolute;left:3%;right:3%;bottom:0;height:3px;border-radius:0;background:linear-gradient(90deg,#8a78ff 0%,#55d7dc 55%,transparent 100%);transform:skewX(-28deg);transform-origin:left}
-#splash .nova-wordmark{font-size:38px;padding:10px 0 17px;animation:novaWordIn .7s cubic-bezier(.2,.8,.2,1) both}
-.welcome .nova-wordmark{font-size:32px;margin-bottom:15px}
+.nova-wordmark{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:8px 0;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:#f3f5ff;text-align:center}
+.nova-wordmark:after{content:none!important}
+.nova-splash-icon{width:112px;height:112px;display:grid;place-items:center;border-radius:29px;border:1px solid rgba(210,190,255,.34);background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.25),transparent 38%),linear-gradient(145deg,rgba(109,40,217,.42),rgba(19,13,45,.94));box-shadow:inset 0 1px rgba(255,255,255,.28),0 12px 42px rgba(76,29,149,.32),0 0 35px rgba(124,58,237,.28)}
+.nova-splash-icon svg{width:88px;height:88px;filter:drop-shadow(0 0 9px rgba(167,139,250,.8))}
+.nova-splash-title{font:650 34px/1.1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.07em;color:#f4efff;text-shadow:0 4px 25px rgba(124,58,237,.26)}
+#splash .nova-wordmark{animation:novaWordIn .7s cubic-bezier(.2,.8,.2,1) both}
+.welcome .nova-wordmark{margin-bottom:15px}
 /* Remove every legacy circular/orb brand element, including pseudo-art */
 .orb,.orb-wrap,.logo-orb,.nova-orb,.brand-orb,.splash-orb,[class*="orbital"],[class*="star-logo"]{display:none!important;visibility:hidden!important;animation:none!important}
 .orb:before,.orb:after,.orb-wrap:before,.orb-wrap:after{content:none!important;display:none!important}
