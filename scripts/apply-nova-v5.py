@@ -78,7 +78,7 @@ button:active,.btn:active{transform:scale(.97)}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 """
-    page = page.replace("</head>", reference_css + "\\n</head>")
+    page = page.replace("</head>", reference_css + "\n</head>")
 
 html.write_text(page,encoding="utf-8")
 
