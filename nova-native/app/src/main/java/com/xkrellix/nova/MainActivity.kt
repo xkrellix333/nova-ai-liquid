@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private data class ChatMessage(val id: Long, val role: String, val text: String, val imageAttached: Boolean = false)
+private data class ChatSession(val id: Long, val title: String, val updatedAt: Long, val messages: List<ChatMessage>)
 private enum class Provider(val title: String, val endpoint: String, val defaultModel: String) {
     OPENROUTER("OpenRouter", "https://openrouter.ai/api/v1/chat/completions", "openrouter/free"),
     DEEPSEEK("DeepSeek", "https://api.deepseek.com/chat/completions", "deepseek-chat")
