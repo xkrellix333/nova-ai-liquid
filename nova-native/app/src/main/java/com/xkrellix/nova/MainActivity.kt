@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -256,6 +257,21 @@ private fun DrawerItem(key:String,label:String,icon:androidx.compose.ui.graphics
     }
 }
 
+
+@Composable
+private fun ModelAvatar(model:String) {
+    val initial=when { model.contains("qwen") -> "Q"; model.contains("llama") -> "L"; model.contains("deepseek") -> "D"; else -> "✦" }
+    val colors=when(initial) { "Q" -> listOf(Color(0xFF18A7B5),Color(0xFF2455A8)); "L" -> listOf(Color(0xFF4B78D1),Color(0xFF182C68)); "D" -> listOf(Color(0xFF3986D8),Color(0xFF172C57)); else -> listOf(Purple,Color(0xFF3C1B70)) }
+    Box(Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(colors)).border(1.dp,Color.White.copy(alpha=.25f),CircleShape),contentAlignment=Alignment.Center) { Text(initial,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold) }
+}
+private fun modelDisplayName(id:String):String = when(id) {
+    "openrouter/free" -> "Автовыбор NOVA"
+    "qwen/qwen3-32b:free" -> "Qwen 3"
+    "meta-llama/llama-3.3-70b-instruct:free" -> "Llama 3.3"
+    "deepseek-reasoner" -> "DeepSeek Reasoner"
+    else -> id.substringAfterLast("/").substringBefore(":")
+}
+
 @Composable
 private fun ModelPicker(provider:Provider,model:String,custom:String,onCustom:(String)->Unit,onProvider:(Provider)->Unit,onChoose:(String)->Unit,onClose:()->Unit) {
     val models=if(provider==Provider.DEEPSEEK) listOf("deepseek-reasoner") else listOf("openrouter/free","qwen/qwen3-32b:free","meta-llama/llama-3.3-70b-instruct:free")
@@ -266,7 +282,7 @@ private fun ModelPicker(provider:Provider,model:String,custom:String,onCustom:(S
                 Text("ПРОВАЙДЕР",fontSize=10.sp,color=Muted)
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { Provider.entries.forEach { p -> FilterChip(selected=provider==p,onClick={onProvider(p)},label={Text(p.title,fontSize=12.sp)}) } }
                 Text("МОДЕЛИ",fontSize=10.sp,color=Muted)
-                models.forEach { m -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(if(model==m)Color(0xFF302047) else Color(0xFF201A2D)).clickable{onChoose(m)}.padding(12.dp),verticalAlignment=Alignment.CenterVertically) { Icon(Icons.Default.AutoAwesome,null,tint=Lilac); Spacer(Modifier.width(9.dp)); Text(m,fontSize=12.sp,modifier=Modifier.weight(1f)); if(model==m) Icon(Icons.Default.CheckCircle,null,tint=Cyan) } }
+                models.forEach { m -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(if(model==m)Color(0xFF302047) else Color(0xFF201A2D)).clickable{onChoose(m)}.padding(12.dp),verticalAlignment=Alignment.CenterVertically) { ModelAvatar(m); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text(modelDisplayName(m),fontSize=13.sp,fontWeight=FontWeight.SemiBold); Text(if(m=="openrouter/free") "Автоматический выбор" else "Доступная модель",fontSize=10.sp,color=Muted) }; if(model==m) Icon(Icons.Default.CheckCircle,null,tint=Cyan) } }
                 OutlinedTextField(custom,onCustom,Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(13.dp),label={Text("Своя модель")},placeholder={Text("ID модели провайдера")})
                 Button(onClick={if(custom.isNotBlank())onChoose(custom.trim())},enabled=custom.isNotBlank(),modifier=Modifier.fillMaxWidth()) { Text("Использовать модель") }
             }
@@ -448,12 +464,15 @@ private fun Composer(
             FilterChip(selected=thinkingMode,onClick={onThinking(!thinkingMode)},label={Text("Размышление",fontSize=10.sp)},leadingIcon={Icon(Icons.Default.Psychology,null,modifier=Modifier.size(15.dp))})
             FilterChip(selected=searchMode,onClick={onSearch(!searchMode)},label={Text("Поиск",fontSize=10.sp)},leadingIcon={Icon(Icons.Default.Search,null,modifier=Modifier.size(15.dp))})
         }
-        }
     }
 }
 
 @Composable
 private fun MessageView(message: ChatMessage) {
+    val clipboard = LocalClipboardManager.current
+    val codePattern = Regex("```([a-zA-Z0-9_+-]*)\\n?([\\s\\S]*?)```")
+    val codeBlocks = codePattern.findAll(message.text).map { it.groupValues[2].trimEnd() }.toList()
+    val plainText = codePattern.replace(message.text, "").trim()
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (message.role == "user") Alignment.End else Alignment.Start) {
         if (message.role == "assistant") {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -468,8 +487,18 @@ private fun MessageView(message: ChatMessage) {
             shape = RoundedCornerShape(18.dp),
             modifier = Modifier.widthIn(max = 330.dp).then(if (message.role == "assistant") Modifier.border(1.dp, Line.copy(alpha = .7f), RoundedCornerShape(18.dp)) else Modifier)
         ) {
-            Text(message.text, Modifier.padding(horizontal = 15.dp, vertical = 12.dp), color = Color.White, fontSize = 15.sp, lineHeight = 22.sp)
+            SelectionContainer { Text(plainText.ifBlank { if(codeBlocks.isEmpty()) message.text else "" }, Modifier.padding(horizontal = 15.dp, vertical = 12.dp), color = Color.White, fontSize = 15.sp, lineHeight = 22.sp) }
         }
+        codeBlocks.forEachIndexed { index, code ->
+            Spacer(Modifier.height(7.dp))
+            Surface(color=Color(0xFF0B0912),shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Line,RoundedCornerShape(14.dp))) {
+                Column(Modifier.padding(11.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically) { Text("Код ${index+1}",color=Lilac,fontSize=11.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f)); TextButton(onClick={clipboard.setText(AnnotatedString(code))}) { Icon(Icons.Default.ContentCopy,null,modifier=Modifier.size(14.dp)); Spacer(Modifier.width(5.dp)); Text("Скопировать код",fontSize=11.sp) } }
+                    SelectionContainer { Text(code,color=Color(0xFFE7DFFF),fontSize=12.sp,lineHeight=18.sp) }
+                }
+            }
+        }
+        if(message.role=="assistant") { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) { TextButton(onClick={clipboard.setText(AnnotatedString(message.text))}) { Icon(Icons.Default.ContentCopy,null,modifier=Modifier.size(14.dp)); Spacer(Modifier.width(5.dp)); Text("Скопировать ответ",fontSize=11.sp) } } }
     }
 }
 
@@ -501,6 +530,8 @@ private fun BottomNavigation(page: String, onPage: (String) -> Unit) {
 private fun SettingsPage(provider: Provider, model: String, key: String, onProvider: (Provider) -> Unit, onModel: (String) -> Unit, onKey: (String) -> Unit) {
     var modelText by remember(model) { mutableStateOf(model) }
     var keyText by remember(key) { mutableStateOf(key) }
+    var showKey by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 19.dp, vertical = 16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Text("Подключения", fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Text("Настрой модели и подключи своего провайдера", color = Muted, fontSize = 12.sp)
@@ -532,7 +563,7 @@ private fun SettingsPage(provider: Provider, model: String, key: String, onProvi
         Text("ИДЕНТИФИКАТОР МОДЕЛИ", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
         OutlinedTextField(modelText, { modelText = it; onModel(it) }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(15.dp), placeholder = { Text("Например, openrouter/free") })
         Text("API-КЛЮЧ", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
-        OutlinedTextField(keyText, { keyText = it; onKey(it) }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(15.dp), placeholder = { Text("Вставь ключ провайдера") }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), trailingIcon = { Icon(Icons.Default.Key, null, tint = Muted) })
+        OutlinedTextField(value=keyText,onValueChange={keyText=it;onKey(it)},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(15.dp),placeholder={Text("Вставь API-ключ")},visualTransformation=if(showKey) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),trailingIcon={Row { IconButton(onClick={clipboard.getText()?.let { keyText=it.text; onKey(it.text) }}) { Icon(Icons.Default.ContentPaste,"Вставить",tint=Cyan) }; IconButton(onClick={showKey=!showKey}) { Icon(if(showKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,"Показать ключ",tint=Muted) } }})
         Surface(color = Color(0xFF171321), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Lock, null, tint = Cyan, modifier = Modifier.size(17.dp))
