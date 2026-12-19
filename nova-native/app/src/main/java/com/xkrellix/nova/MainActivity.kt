@@ -1,12 +1,18 @@
 package com.xkrellix.nova
 
 import android.os.Bundle
+import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -74,7 +80,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class ChatMessage(val id: Long, val role: String, val text: String)
+private data class ChatMessage(val id: Long, val role: String, val text: String, val imageAttached: Boolean = false)
 private enum class Provider(val title: String, val endpoint: String, val defaultModel: String) {
     OPENROUTER("OpenRouter", "https://openrouter.ai/api/v1/chat/completions", "openrouter/free"),
     DEEPSEEK("DeepSeek", "https://api.deepseek.com/chat/completions", "deepseek-chat")
@@ -94,6 +100,8 @@ private fun NovaApp(activity: ComponentActivity) {
     var model by remember { mutableStateOf(prefs.getString("model", "openrouter/free") ?: "openrouter/free") }
     var apiKey by remember { mutableStateOf(prefs.getString("key_" + provider.name, "") ?: "") }
     var draft by remember { mutableStateOf("") }
+    var imageUri by remember { mutableStateOf<Uri?>(null) }
+    var imageName by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var messages by remember { mutableStateOf(listOf<ChatMessage>()) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -107,11 +115,11 @@ private fun NovaApp(activity: ComponentActivity) {
     var usedTokens by remember { mutableIntStateOf(prefs.getInt("usage_tokens", 0)) }
     var memories by remember { mutableStateOf(prefs.getStringSet("nova_memories", emptySet())?.toList() ?: emptyList()) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
+    val scope = activity.lifecycleScope
     val listState = rememberLazyListState()
     val client = remember { OkHttpClient.Builder().callTimeout(180, TimeUnit.SECONDS).build() }
     val context = LocalContext.current
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) draft = (draft + "\\n[Изображение: " + (uri.lastPathSegment ?: "файл") + "]").trim() }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { imageUri = uri; imageName = uri.lastPathSegment?.substringAfterLast('/') ?: "Выбрано фото" } }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) draft = (draft + "\\n[Файл: " + (uri.lastPathSegment?.substringAfterLast(":") ?: "документ") + "]").trim() }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel, primary = Purple, secondary = Cyan)) {
@@ -173,15 +181,20 @@ private fun NovaApp(activity: ComponentActivity) {
                                 thinkingMode = thinkingMode, onThinking = { enabled -> thinkingMode = enabled; if(provider==Provider.DEEPSEEK) { model = if(enabled) "deepseek-reasoner" else "deepseek-chat"; prefs.edit().putString("model",model).apply() } },
                                 searchMode = searchMode, onSearch = { searchMode = it },
                                 busy = busy,
+                                selectedImageName = imageName,
+                                onRemoveImage = { imageUri = null; imageName = null },
                                 onSend = {
                                     val prompt = draft.trim()
-                                    if (prompt.isNotEmpty() && !busy) {
-                                        draft = ""; error = null
-                                        val history = messages + ChatMessage(System.currentTimeMillis(), "user", prompt)
+                                    val requestImage = imageUri
+                                    if ((prompt.isNotEmpty() || requestImage != null) && !busy) {
+                                        val visiblePrompt = prompt.ifBlank { "Проанализируй прикреплённое изображение." }
+                                        draft = ""; imageUri = null; imageName = null; error = null
+                                        val history = messages + ChatMessage(System.currentTimeMillis(), "user", visiblePrompt, requestImage != null)
                                         messages = history; busy = true
                                         scope.launch {
                                             try {
-                                                val answer = withContext(Dispatchers.IO) { askNova(client, provider, model, apiKey, history, thinkingMode, searchMode) }
+                                                val encodedImage = requestImage?.let { uri -> withContext(Dispatchers.IO) { encodeImage(activity.contentResolver, uri) } }
+                                                val answer = withContext(Dispatchers.IO) { askNova(client, provider, model, apiKey, history, thinkingMode, searchMode, encodedImage) }
                                                 messages = messages + ChatMessage(System.currentTimeMillis() + 1, "assistant", answer)
                                                 requests += 1
                                                 usedTokens += ((prompt.length + answer.length) / 4).coerceAtLeast(1)
@@ -425,7 +438,8 @@ private fun Composer(
     draft: String, onDraft: (String) -> Unit, provider: Provider, modelMenu: Boolean,
     onModelMenu: (Boolean) -> Unit, onChooseModel: (String) -> Unit, onOpenModelPicker: () -> Unit,
     attachmentMenu:Boolean, onAttachmentMenu:(Boolean)->Unit, onPickImage:()->Unit, onPickFile:()->Unit,
-    thinkingMode:Boolean,onThinking:(Boolean)->Unit,searchMode:Boolean,onSearch:(Boolean)->Unit,busy: Boolean, onSend: () -> Unit
+    thinkingMode:Boolean,onThinking:(Boolean)->Unit,searchMode:Boolean,onSearch:(Boolean)->Unit,busy: Boolean,
+    selectedImageName:String?, onRemoveImage:()->Unit, onSend: () -> Unit
 ) {
     val options = if (provider == Provider.DEEPSEEK) listOf("deepseek-reasoner") else listOf("openrouter/free", "qwen/qwen3-32b:free", "meta-llama/llama-3.3-70b-instruct:free")
     Column(
@@ -435,6 +449,14 @@ private fun Composer(
             .border(1.dp, Purple.copy(alpha = .48f), RoundedCornerShape(27.dp))
             .padding(horizontal = 13.dp, vertical = 10.dp)
     ) {
+        if (selectedImageName != null) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF251A38)).padding(start = 10.dp, end = 4.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Image, null, tint = Cyan, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(7.dp))
+                Text(selectedImageName, color = Lilac, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                IconButton(onClick = onRemoveImage, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Close, "Убрать фото", tint = Muted, modifier = Modifier.size(16.dp)) }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box {
                 IconButton(onClick = { onAttachmentMenu(true) }, modifier = Modifier.size(38.dp).clip(CircleShape).background(Color(0xFF241A39))) { Icon(Icons.Default.Add, "Добавить вложение", tint = Lilac) }
@@ -451,7 +473,7 @@ private fun Composer(
             )
             Spacer(Modifier.width(7.dp))
             IconButton(
-                onClick = onSend, enabled = draft.isNotBlank() && !busy,
+                onClick = onSend, enabled = (draft.isNotBlank() || selectedImageName != null) && !busy,
                 modifier = Modifier.size(46.dp).clip(CircleShape).background(if (draft.isNotBlank() && !busy) Brush.linearGradient(listOf(Color(0xFF9C45FF), Color(0xFF6324E8))) else Brush.linearGradient(listOf(Color(0xFF44345E), Color(0xFF302641))))
             ) { Icon(Icons.AutoMirrored.Filled.Send, null, tint = Color.White) }
         }
@@ -533,48 +555,90 @@ private fun SettingsPage(provider: Provider, model: String, key: String, onProvi
     var keyText by remember(key) { mutableStateOf(key) }
     var showKey by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 19.dp, vertical = 16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        Text("Подключения", fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Настрой модели и подключи своего провайдера", color = Muted, fontSize = 12.sp)
-        Surface(color = Color(0xFF1B1429), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Line, RoundedCornerShape(20.dp))) {
-            Column(Modifier.padding(16.dp)) {
-                Text("СЕЙЧАС ИСПОЛЬЗУЕТСЯ", color = Muted, fontSize = 9.sp, letterSpacing = 1.3.sp)
-                Spacer(Modifier.height(7.dp))
-                Text(model, color = Lilac, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Text(provider.title + " • выбранный провайдер", color = Muted, fontSize = 11.sp)
+    val configured = key.isNotBlank()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 17.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("API-центр", fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.6).sp)
+                Text("Управление подключениями NOVA", color = Muted, fontSize = 12.sp)
+            }
+            Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF291A43)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Hub, null, tint = Lilac, modifier = Modifier.size(25.dp))
             }
         }
-        Text("ПРОВАЙДЕР", color = Muted, fontSize = 10.sp, letterSpacing = 1.3.sp)
+        Surface(color = Color(0xFF191326), shape = RoundedCornerShape(23.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Purple.copy(alpha = .48f), RoundedCornerShape(23.dp))) {
+            Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("ТЕКУЩЕЕ ПОДКЛЮЧЕНИЕ", color = Muted, fontSize = 9.sp, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
+                    Surface(color = if (configured) Color(0xFF17392F) else Color(0xFF40251F), shape = RoundedCornerShape(20.dp)) {
+                        Text(if (configured) "КЛЮЧ ДОБАВЛЕН" else "НУЖЕН КЛЮЧ", color = if (configured) Color(0xFF8DE4B8) else Color(0xFFFFB38D), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                    }
+                }
+                Text(provider.title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text(model, color = Lilac, fontSize = 13.sp)
+                Text(if (configured) "API-ключ сохранён на этом устройстве." else "Добавь ключ провайдера ниже, чтобы начать общение.", color = Muted, fontSize = 11.sp)
+            }
+        }
+        Text("1. ВЫБЕРИ ПРОВАЙДЕРА", color = Muted, fontSize = 10.sp, letterSpacing = 1.3.sp)
         Provider.entries.forEach { p ->
-            Surface(
-                color = if (provider == p) Color(0xFF291A43) else Color(0xCC15111F),
-                shape = RoundedCornerShape(17.dp),
-                modifier = Modifier.fillMaxWidth().border(1.dp, if (provider == p) Purple.copy(alpha = .7f) else Line, RoundedCornerShape(17.dp)).clickable {
-                    onProvider(p); modelText = p.defaultModel; keyText = ""
-                }
-            ) {
+            val selected = provider == p
+            Surface(color = if (selected) Color(0xFF291A43) else Color(0xCC15111F), shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth().border(1.dp, if (selected) Purple.copy(alpha = .75f) else Line, RoundedCornerShape(18.dp)).clickable {
+                    onProvider(p); modelText = p.defaultModel
+                }) {
                 Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Cloud, null, tint = Lilac)
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(if (p == Provider.DEEPSEEK) Color(0xFF17345B) else Color(0xFF30204A)), contentAlignment = Alignment.Center) {
+                        Icon(if (p == Provider.DEEPSEEK) Icons.Default.Bolt else Icons.Default.Language, null, tint = if (p == Provider.DEEPSEEK) Cyan else Lilac)
+                    }
                     Spacer(Modifier.width(12.dp))
-                    Text(p.title, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                    if (provider == p) Icon(Icons.Default.CheckCircle, null, tint = Lilac)
+                    Column(Modifier.weight(1f)) {
+                        Text(p.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(if (p == Provider.DEEPSEEK) "Официальный API DeepSeek" else "Каталог моделей разных разработчиков", color = Muted, fontSize = 10.sp)
+                    }
+                    if (selected) Icon(Icons.Default.CheckCircle, null, tint = Cyan)
                 }
             }
         }
-        Text("ИДЕНТИФИКАТОР МОДЕЛИ", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
-        OutlinedTextField(modelText, { modelText = it; onModel(it) }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(15.dp), placeholder = { Text("Например, openrouter/free") })
-        Text("API-КЛЮЧ", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
-        OutlinedTextField(value=keyText,onValueChange={keyText=it;onKey(it)},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(15.dp),placeholder={Text("Вставь API-ключ")},visualTransformation=if(showKey) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),trailingIcon={Row { IconButton(onClick={clipboard.getText()?.let { keyText=it.text; onKey(it.text) }}) { Icon(Icons.Default.ContentPaste,"Вставить",tint=Cyan) }; IconButton(onClick={showKey=!showKey}) { Icon(if(showKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,"Показать ключ",tint=Muted) } }})
-        Surface(color = Color(0xFF171321), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Lock, null, tint = Cyan, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(9.dp))
-                Text("Ключ хранится в зашифрованном хранилище устройства.", color = Muted, fontSize = 11.sp)
+        Text("2. НАСТРОЙ МОДЕЛЬ", color = Muted, fontSize = 10.sp, letterSpacing = 1.3.sp)
+        Surface(color = Color(0xCC15111F), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Line, RoundedCornerShape(18.dp))) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("ID модели", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(value = modelText, onValueChange = { modelText = it; onModel(it) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(13.dp), placeholder = { Text("Например: openrouter/free") })
+                Text("Укажи точный ID модели из каталога выбранного провайдера.", color = Muted, fontSize = 10.sp)
+            }
+        }
+        Text("3. API-КЛЮЧ", color = Muted, fontSize = 10.sp, letterSpacing = 1.3.sp)
+        Surface(color = Color(0xCC15111F), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Line, RoundedCornerShape(20.dp))) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Key, null, tint = Lilac)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Ключ доступа", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Icon(Icons.Default.Lock, null, tint = Cyan, modifier = Modifier.size(16.dp))
+                }
+                OutlinedTextField(value = keyText, onValueChange = { keyText = it; onKey(it) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(13.dp), placeholder = { Text(if (provider == Provider.DEEPSEEK) "sk-..." else "sk-or-v1-...") },
+                    visualTransformation = if (showKey) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    trailingIcon = {
+                        Row {
+                            IconButton(onClick = { clipboard.getText()?.let { keyText = it.text; onKey(it.text) } }) { Icon(Icons.Default.ContentPaste, "Вставить", tint = Cyan) }
+                            IconButton(onClick = { showKey = !showKey }) { Icon(if (showKey) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Показать или скрыть", tint = Muted) }
+                        }
+                    })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Security, null, tint = Cyan, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text("Сохраняется зашифрованно только на этом устройстве.", color = Muted, fontSize = 10.sp)
+                }
+            }
+        }
+        Surface(color = Color(0xFF171321), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Как это работает", color = Lilac, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Провайдер обрабатывает запросы и может взимать плату по своим тарифам. NOVA не выдаёт API-доступ бесплатно — условия и баланс проверяются в кабинете провайдера.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
         }
     }
 }
-
 @Composable
 private fun SimplePage(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, description: String) {
     Column(Modifier.fillMaxSize().padding(22.dp), horizontalAlignment = Alignment.Start) {
@@ -595,11 +659,31 @@ private fun pageTitle(page: String) = when(page) {
     "settings" -> "Настройки"; "history" -> "История"; "memory" -> "Память"; else -> "NOVA AI"
 }
 
-private suspend fun askNova(client: OkHttpClient, provider: Provider, model: String, apiKey: String, history: List<ChatMessage>, thinking:Boolean, search:Boolean): String {
+private fun encodeImage(resolver: android.content.ContentResolver, uri: Uri): String {
+    val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+        ?: throw IllegalStateException("Не удалось открыть выбранное изображение.")
+    val maxSide = 1440
+    val scale = minOf(1f, maxSide.toFloat() / maxOf(bitmap.width, bitmap.height).toFloat())
+    val resized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true) else bitmap
+    val output = ByteArrayOutputStream()
+    resized.compress(Bitmap.CompressFormat.JPEG, 82, output)
+    if (resized !== bitmap) resized.recycle()
+    bitmap.recycle()
+    return Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+}
+
+private suspend fun askNova(client: OkHttpClient, provider: Provider, model: String, apiKey: String, history: List<ChatMessage>, thinking:Boolean, search:Boolean, imageData:String? = null): String {
     require(apiKey.isNotBlank()) { "Открой Настройки и добавь API-ключ " + provider.title + "." }
     val msgs = JSONArray()
     msgs.put(JSONObject().put("role", "system").put("content", "Ты — NOVA AI, точный и доброжелательный универсальный помощник. Отвечай на языке пользователя, не выдумывай факты, выполняй все пункты заданий и проверяй ответы. Пиши ясно и без лишней воды."))
-    history.takeLast(24).forEach { msgs.put(JSONObject().put("role", it.role).put("content", it.text)) }
+    history.takeLast(24).forEach { message ->
+        val content: Any = if (message.role == "user" && message.id == history.lastOrNull()?.id && imageData != null) {
+            JSONArray()
+                .put(JSONObject().put("type", "text").put("text", message.text))
+                .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64," + imageData)))
+        } else message.text
+        msgs.put(JSONObject().put("role", message.role).put("content", content))
+    }
     if (search && history.lastOrNull()?.role == "user") {
         val q = history.last().text
         val searchUrl = okhttp3.HttpUrl.Builder().scheme("https").host("html.duckduckgo.com").addPathSegment("html").addQueryParameter("q", q).build()
