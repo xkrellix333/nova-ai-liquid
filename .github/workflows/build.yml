@@ -599,6 +599,10 @@ jobs:
           fi
       - name: Build NOVA APK
         working-directory: web-wrapper
+        env:
+          NOVA_KEYSTORE_PASSWORD: ${{ secrets.NOVA_KEYSTORE_PASSWORD }}
+          NOVA_KEY_ALIAS: ${{ secrets.NOVA_KEY_ALIAS }}
+          NOVA_KEY_PASSWORD: ${{ secrets.NOVA_KEY_PASSWORD }}
         run: |
           if [[ "${NOVA_SIGNING_MODE}" == "release" ]]; then
             gradle --no-daemon --stacktrace assembleRelease
