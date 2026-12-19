@@ -579,7 +579,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/fix-native-android-experience.py
-          grep -q 'maximum-scale=1, user-scalable=no' "$(find source -name index.html -print -quit)"
+          grep -q 'maximum-scale=1, user-scalable=no' web-wrapper/app/src/main/assets/index.html
           grep -q 'setSupportZoom(false)' web-wrapper/app/src/main/java/com/xkrell/nova/MainActivity.java
           grep -q 'signingConfig signingConfigs.stableDebug' web-wrapper/app/build.gradle
       - name: Restore persistent APK signing key
