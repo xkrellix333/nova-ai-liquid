@@ -505,6 +505,16 @@ jobs:
         run: python3 scripts/apply-nova-v5.py
       - name: Apply NOVA v6 interface redesign
         run: python3 scripts/apply-nova-v6.py
+      - name: Apply NOVA v9 multi-provider API and black sidebar redesign
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/apply-nova-v9.py
+          find source -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do node --check "$file"; done
+          grep -q 'nova-v9-black-sidebar' "$(find source -name index.html -print -quit)"
+          grep -q 'nova-v9-api-sidebar-controls' "$(find source -name index.html -print -quit)"
+          grep -q 'nova_api_config_v1' "$(find source -name boot.js -print -quit)"
+          echo "NOVA v9 validation passed."
       - name: Copy final patched NOVA assets into Android package
         shell: bash
         run: |
