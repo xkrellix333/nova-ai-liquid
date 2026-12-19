@@ -10,11 +10,22 @@ android {
         applicationId = "com.xkrellix.nova"
         minSdk = 26
         targetSdk = 35
-        versionCode = 203
-        versionName = "2.0.3"
+        versionCode = 204
+        versionName = "2.0.4"
+    }
+    signingConfigs {
+        create("novaPreview") {
+            storeFile = file("preview-signing.jks")
+            storePassword = "nova-preview-key-2026"
+            keyAlias = "nova-preview"
+            keyPassword = "nova-preview-key-2026"
+        }
     }
     buildTypes {
-        debug { applicationIdSuffix = ".preview" }
+        debug {
+            applicationIdSuffix = ".preview"
+            signingConfig = signingConfigs.getByName("novaPreview")
+        }
         release { isMinifyEnabled = false }
     }
     compileOptions {
