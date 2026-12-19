@@ -165,13 +165,20 @@ private fun NovaApp(activity: ComponentActivity) {
             ModalDrawerSheet(drawerContainerColor = Color(0xFF100C1B), modifier = Modifier.width(305.dp)) {
                 Sidebar(page, model, requests, usedTokens,
                     onSelect = { page = it; scope.launch { drawerState.close() } },
-                    onNew = { messages = emptyList(); page = "chat"; scope.launch { drawerState.close() } })
+                    onNew = {
+                        currentChatId = 0L; prefs.edit().putLong("active_chat_id", 0L).apply()
+                        messages = emptyList(); error = null; page = "chat"
+                        scope.launch { drawerState.close() }
+                    })
             }
         }) {
         Box(Modifier.fillMaxSize().background(Ink)) {
             WaveBackdrop()
             Column(Modifier.fillMaxSize()) {
-                Header(page, model, onMenu = { scope.launch { drawerState.open() } }, onNew = { messages = emptyList(); draft = ""; error = null })
+                Header(page, model, onMenu = { scope.launch { drawerState.open() } }, onNew = {
+                    currentChatId = 0L; prefs.edit().putLong("active_chat_id", 0L).apply()
+                    messages = emptyList(); draft = ""; error = null; page = "chat"
+                })
                 AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "nova-page") { current ->
                     when (current) {
                         "settings" -> SettingsPage(provider, model, apiKey,
@@ -182,8 +189,14 @@ private fun NovaApp(activity: ComponentActivity) {
                             },
                             onModel = { model = it; prefs.edit().putString("model", it).apply() },
                             onKey = { apiKey = it; prefs.edit().putString("key_" + provider.name, it).apply() })
-                        "history" -> SimplePage("История", "Твои недавние диалоги", Icons.Default.History,
-                            "Здесь будут собираться сохранённые разговоры NOVA.")
+                        "history" -> HistoryPage(sessions,
+                            onOpen = { session -> currentChatId = session.id; messages = session.messages; prefs.edit().putLong("active_chat_id", session.id).apply(); page = "chat" },
+                            onDelete = { session ->
+                                sessions = sessions.filterNot { it.id == session.id }
+                                prefs.edit().putString("nova_chat_sessions", encodeChatSessions(sessions)).apply()
+                                if (currentChatId == session.id) { currentChatId = 0L; messages = emptyList(); prefs.edit().putLong("active_chat_id", 0L).apply() }
+                            },
+                            onClear = { sessions = emptyList(); currentChatId = 0L; messages = emptyList(); prefs.edit().putString("nova_chat_sessions","[]").putLong("active_chat_id",0L).apply() })
                         "memory" -> MemoryPage(memories, onDelete = { item -> memories = memories.filterNot { it == item }; prefs.edit().putStringSet("nova_memories", memories.toSet()).apply() })
                         "limits" -> LimitsPage(requests, usedTokens, onReset = { requests = 0; usedTokens = 0; prefs.edit().putInt("usage_requests",0).putInt("usage_tokens",0).apply() })
                         else -> Column(Modifier.fillMaxSize()) {
@@ -677,6 +690,47 @@ private fun SettingsPage(provider: Provider, model: String, key: String, onProvi
         }
     }
 }
+@Composable
+private fun HistoryPage(sessions: List<ChatSession>, onOpen: (ChatSession) -> Unit, onDelete: (ChatSession) -> Unit, onClear: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("История чатов", fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                Text(sessions.size.toString() + " сохранённых диалогов", color = Muted, fontSize = 12.sp)
+            }
+            if (sessions.isNotEmpty()) TextButton(onClick = onClear) { Text("Очистить", color = Color(0xFFFF91A5)) }
+        }
+        Spacer(Modifier.height(16.dp))
+        if (sessions.isEmpty()) {
+            Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Line, RoundedCornerShape(22.dp))) {
+                Column(Modifier.padding(25.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.Forum, null, tint = Lilac, modifier = Modifier.size(38.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text("Здесь будут твои чаты", fontWeight = FontWeight.SemiBold)
+                    Text("Диалоги сохраняются автоматически на устройстве.", color = Muted, fontSize = 12.sp)
+                }
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(sessions, key = { it.id }) { session ->
+                    Surface(color = Color(0xCC171321), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Line, RoundedCornerShape(18.dp)).clickable { onOpen(session) }) {
+                        Row(Modifier.padding(start = 14.dp, end = 5.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(39.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2B1C43)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Chat, null, tint = Lilac) }
+                            Spacer(Modifier.width(11.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(session.title.ifBlank { "Новый чат" }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(session.messages.size.toString() + " сообщений · " + java.text.SimpleDateFormat("dd.MM.yyyy  HH:mm", java.util.Locale.getDefault()).format(java.util.Date(session.updatedAt)), color = Muted, fontSize = 10.sp)
+                                Text(session.messages.lastOrNull()?.text.orEmpty().take(65), color = Muted, fontSize = 10.sp, maxLines = 1)
+                            }
+                            IconButton(onClick = { onDelete(session) }) { Icon(Icons.Default.DeleteOutline, "Удалить чат", tint = Muted) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SimplePage(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, description: String) {
     Column(Modifier.fillMaxSize().padding(22.dp), horizontalAlignment = Alignment.Start) {
