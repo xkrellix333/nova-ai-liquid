@@ -555,6 +555,15 @@ jobs:
           set -euo pipefail
           python3 scripts/fix-chat-clean-assistant.py
           grep -q 'nova-clean-assistant-messages' "$(find source -name index.html -print -quit)"
+      - name: Rename More tab to Memory
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/rename-more-tab-memory.py
+          node --check "$(find source -name app.js -print -quit)"
+          grep -q 'data-go="memory"' "$(find source -name index.html -print -quit)"
+          grep -q '>Память</span>' "$(find source -name index.html -print -quit)"
+
 
       - name: Copy final patched NOVA assets into Android package
         shell: bash
