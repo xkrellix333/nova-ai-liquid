@@ -432,13 +432,35 @@ jobs:
           EOF
           cat > web-wrapper/app/build.gradle <<'EOF'
           plugins { id 'com.android.application' }
+          def stableKeystore = file('nova-release.jks')
+          def hasStableSigning = stableKeystore.exists()
           android {
             namespace 'com.xkrellix.nova'
             compileSdk 35
-            defaultConfig { applicationId 'com.xkrellix.nova'; minSdk 23; targetSdk 35; versionCode 11; versionName '2.0' }
+            defaultConfig {
+              applicationId 'com.xkrellix.nova'
+              minSdk 23
+              targetSdk 35
+              versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '12').toInteger()
+              versionName '1.0'
+            }
+            signingConfigs {
+              if (hasStableSigning) {
+                release {
+                  storeFile stableKeystore
+                  storePassword System.getenv('NOVA_KEYSTORE_PASSWORD')
+                  keyAlias System.getenv('NOVA_KEY_ALIAS')
+                  keyPassword System.getenv('NOVA_KEY_PASSWORD')
+                }
+              }
+            }
             buildTypes {
               debug { }
-              release { minifyEnabled false }
+              release {
+                minifyEnabled false
+                if (hasStableSigning) signingConfig signingConfigs.release
+                else signingConfig signingConfigs.debug
+              }
             }
           }
           dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
@@ -555,13 +577,37 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build NOVA debug APK (no signing secrets required)
+      - name: Configure persistent APK signing (optional until secrets are added)
+        shell: bash
+        env:
+          NOVA_KEYSTORE_BASE64: ${{ secrets.NOVA_KEYSTORE_BASE64 }}
+          NOVA_KEYSTORE_PASSWORD: ${{ secrets.NOVA_KEYSTORE_PASSWORD }}
+          NOVA_KEY_ALIAS: ${{ secrets.NOVA_KEY_ALIAS }}
+          NOVA_KEY_PASSWORD: ${{ secrets.NOVA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${NOVA_KEYSTORE_BASE64:-}" ]]; then
+            echo "$NOVA_KEYSTORE_BASE64" | base64 --decode > web-wrapper/nova-release.jks
+            test -s web-wrapper/nova-release.jks
+            echo "NOVA_SIGNING_MODE=release" >> "$GITHUB_ENV"
+          else
+            echo "NOVA_SIGNING_MODE=debug" >> "$GITHUB_ENV"
+            echo "::warning::Persistent signing is not configured; this APK will use a temporary debug signature."
+          fi
+      - name: Build NOVA APK
         working-directory: web-wrapper
-        run: gradle --no-daemon --stacktrace assembleDebug
+        run: |
+          if [[ "${NOVA_SIGNING_MODE}" == "release" ]]; then
+            gradle --no-daemon --stacktrace assembleRelease
+          else
+            gradle --no-daemon --stacktrace assembleDebug
+          fi
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: NOVA-AI-APK
-          path: web-wrapper/app/build/outputs/apk/debug/*.apk
+          path: |
+            web-wrapper/app/build/outputs/apk/debug/*.apk
+            web-wrapper/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
