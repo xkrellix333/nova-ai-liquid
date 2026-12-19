@@ -28,7 +28,7 @@ chat.write_text(c, encoding="utf-8")
 
 # Local request counters alongside OpenRouter's authoritative spend/quota stats.
 s = settings.read_text(encoding="utf-8")
-anchor = "    h('div', { class: 'sec' }, 'Данные на устройстве'),"
+anchor_match = re.search(r"^\s*h\('div',\s*\{\s*class:\s*'sec'\s*\},\s*'[^']+'\),\s*$", s, re.M)
 panel = """    (() => {
       const day = new Date().toLocaleDateString('en-CA');
       const savedDay = localStorage.getItem('nova_usage_day');
@@ -42,8 +42,8 @@ panel = """    (() => {
     })(),
 """
 if "Использование NOVA" not in s:
-    if anchor not in s: raise SystemExit("Settings usage insertion point missing")
-    s = s.replace(anchor, panel + anchor, 1)
+    if not anchor_match: raise SystemExit("Settings usage insertion point missing")
+    s = s[:anchor_match.start()] + panel + s[anchor_match.start():]
 settings.write_text(s, encoding="utf-8")
 
 # Make send/stop occupy exactly the same fixed position and dimensions.
