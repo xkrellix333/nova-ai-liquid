@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -87,15 +88,28 @@ private fun NovaApp(activity: ComponentActivity) {
     var messages by remember { mutableStateOf(listOf<ChatMessage>()) }
     var error by remember { mutableStateOf<String?>(null) }
     var modelMenu by remember { mutableStateOf(false) }
+    var showModelPicker by remember { mutableStateOf(false) }
+    var customModel by remember { mutableStateOf("") }
+    var requests by remember { mutableIntStateOf(prefs.getInt("usage_requests", 0)) }
+    var usedTokens by remember { mutableIntStateOf(prefs.getInt("usage_tokens", 0)) }
+    var memories by remember { mutableStateOf(prefs.getStringSet("nova_memories", emptySet())?.toList() ?: emptyList()) }
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val client = remember { OkHttpClient.Builder().callTimeout(180, TimeUnit.SECONDS).build() }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel, primary = Purple, secondary = Cyan)) {
+        ModalNavigationDrawer(drawerState = drawerState, scrimColor = Color.Black.copy(alpha = .7f), drawerContent = {
+            ModalDrawerSheet(drawerContainerColor = Color(0xFF100C1B), modifier = Modifier.width(305.dp)) {
+                Sidebar(page, model, requests, usedTokens,
+                    onSelect = { page = it; scope.launch { drawerState.close() } },
+                    onNew = { messages = emptyList(); page = "chat"; scope.launch { drawerState.close() } })
+            }
+        }) {
         Box(Modifier.fillMaxSize().background(Ink)) {
             WaveBackdrop()
             Column(Modifier.fillMaxSize()) {
-                Header(page, model, onNew = { messages = emptyList(); draft = ""; error = null }, onSettings = { page = "settings" })
+                Header(page, model, onMenu = { scope.launch { drawerState.open() } }, onNew = { messages = emptyList(); draft = ""; error = null }, onSettings = { page = "settings" })
                 AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "nova-page") { current ->
                     when (current) {
                         "settings" -> SettingsPage(provider, model, apiKey,
@@ -108,8 +122,8 @@ private fun NovaApp(activity: ComponentActivity) {
                             onKey = { apiKey = it; prefs.edit().putString("key_" + provider.name, it).apply() })
                         "history" -> SimplePage("История", "Твои недавние диалоги", Icons.Default.History,
                             "Здесь будут собираться сохранённые разговоры NOVA.")
-                        "memory" -> SimplePage("Память", "Контекст NOVA", Icons.Default.AutoAwesome,
-                            "Здесь появятся сохранённые факты и настройки памяти.")
+                        "memory" -> MemoryPage(memories, onDelete = { item -> memories = memories.filterNot { it == item }; prefs.edit().putStringSet("nova_memories", memories.toSet()).apply() })
+                        "limits" -> LimitsPage(requests, usedTokens, onReset = { requests = 0; usedTokens = 0; prefs.edit().putInt("usage_requests",0).putInt("usage_tokens",0).apply() })
                         else -> Column(Modifier.fillMaxSize()) {
                             LazyColumn(
                                 Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp),
@@ -136,6 +150,7 @@ private fun NovaApp(activity: ComponentActivity) {
                                 modelMenu = modelMenu,
                                 onModelMenu = { modelMenu = it },
                                 onChooseModel = { model = it; prefs.edit().putString("model", it).apply() },
+                                onOpenModelPicker = { showModelPicker = true },
                                 busy = busy,
                                 onSend = {
                                     val prompt = draft.trim()
@@ -147,6 +162,11 @@ private fun NovaApp(activity: ComponentActivity) {
                                             try {
                                                 val answer = withContext(Dispatchers.IO) { askNova(client, provider, model, apiKey, history) }
                                                 messages = messages + ChatMessage(System.currentTimeMillis() + 1, "assistant", answer)
+                                                requests += 1
+                                                usedTokens += ((prompt.length + answer.length) / 4).coerceAtLeast(1)
+                                                prefs.edit().putInt("usage_requests", requests).putInt("usage_tokens", usedTokens).apply()
+                                                val saved = autoRemember(prompt, memories)
+                                                if (saved != memories) { memories = saved; prefs.edit().putStringSet("nova_memories", saved.toSet()).apply() }
                                             } catch (e: Exception) {
                                                 error = e.message ?: "Не удалось получить ответ."
                                             } finally { busy = false }
@@ -159,6 +179,10 @@ private fun NovaApp(activity: ComponentActivity) {
                 }
                 BottomNavigation(page) { page = it }
             }
+            if (showModelPicker) ModelPicker(provider, model, customModel, onCustom = { customModel = it },
+                onProvider = { p -> provider = p; model = p.defaultModel; apiKey = prefs.getString("key_" + p.name, "") ?: ""; prefs.edit().putString("provider", p.name).putString("model", model).apply() },
+                onChoose = { model = it; prefs.edit().putString("model", it).apply(); showModelPicker = false }, onClose = { showModelPicker = false })
+        }
         }
     }
     LaunchedEffect(messages.size, busy) {
@@ -190,14 +214,13 @@ private fun WaveBackdrop() {
 }
 
 @Composable
-private fun Header(page: String, model: String, onNew: () -> Unit, onSettings: () -> Unit) {
+private fun Header(page: String, model: String, onMenu: () -> Unit, onNew: () -> Unit, onSettings: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(43.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF5721A1), Color(0xFF21133E)))).border(1.dp, Purple.copy(alpha = .45f), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-            Text("N", fontSize = 27.sp, fontWeight = FontWeight.Black, color = Lilac)
-        }
+        IconButton(onClick = onMenu) { Icon(Icons.Default.Menu, "Меню", tint = Lilac) }
+        NovaMark(Modifier.size(42.dp))
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f)) {
             Text("NOVA", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.5.sp)
@@ -268,7 +291,7 @@ private fun SuggestionCard(title: String, icon: androidx.compose.ui.graphics.vec
 @Composable
 private fun Composer(
     draft: String, onDraft: (String) -> Unit, provider: Provider, modelMenu: Boolean,
-    onModelMenu: (Boolean) -> Unit, onChooseModel: (String) -> Unit, busy: Boolean, onSend: () -> Unit
+    onModelMenu: (Boolean) -> Unit, onChooseModel: (String) -> Unit, onOpenModelPicker: () -> Unit, busy: Boolean, onSend: () -> Unit
 ) {
     val options = if (provider == Provider.DEEPSEEK)
         listOf("deepseek-chat", "deepseek-reasoner")
@@ -281,9 +304,7 @@ private fun Composer(
             .padding(horizontal = 13.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFF241A39)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Add, null, tint = Lilac)
-            }
+            IconButton(onClick = onOpenModelPicker, modifier = Modifier.size(38.dp).clip(CircleShape).background(Color(0xFF241A39))) { Icon(Icons.Default.Add, "Выбрать модель", tint = Lilac) }
             Spacer(Modifier.width(10.dp))
             BasicTextField(
                 value = draft, onValueChange = onDraft, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 42.dp).padding(vertical = 10.dp),
@@ -326,9 +347,7 @@ private fun MessageView(message: ChatMessage) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (message.role == "user") Alignment.End else Alignment.Start) {
         if (message.role == "assistant") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(21.dp).clip(RoundedCornerShape(7.dp)).background(Purple), contentAlignment = Alignment.Center) {
-                    Text("N", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
+                NovaMark(Modifier.size(22.dp))
                 Spacer(Modifier.width(7.dp))
                 Text("NOVA", color = Lilac, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.3.sp)
             }
