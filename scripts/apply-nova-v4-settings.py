@@ -21,13 +21,13 @@ export function renderSettings() {
     const value=keyField.value.trim();
     if(!value.startsWith('sk-or-')){toast('Проверьте формат ключа OpenRouter','error');return;}
     save.disabled=true;
-    try{await setSetting('openrouterKey',value);keyField.value='';status.textContent='ИИ подключён. Ключ сохранён локально.';toast('ИИ подключён');}
-    catch(e){status.textContent=e.message;toast(e.message,'error');}
+    try{const synced=await setSetting('openrouterKey',value);keyField.value='';status.textContent=synced?'ИИ подключён. Ключ синхронизирован с аккаунтом.':'ИИ подключён. Ключ сохранён на этом устройстве; синхронизация аккаунта недоступна.';toast('ИИ подключён');}
+    catch(e){status.textContent='Не удалось сохранить ключ на устройстве: '+e.message;toast('Не удалось сохранить ключ','error');}
     finally{save.disabled=false;}
   }},'Сохранить ключ');
   const remove=h('button',{class:'btn ghost',onclick:async()=>{
-    try{await setSetting('openrouterKey','');status.textContent='Ключ удалён с этого устройства.';toast('Ключ удалён');}
-    catch(e){toast(e.message,'error');}
+    try{const synced=await setSetting('openrouterKey','');status.textContent=synced?'Ключ удалён из аккаунта.':'Ключ удалён с этого устройства; синхронизация аккаунта недоступна.';toast('Ключ удалён');}
+    catch(e){toast('Не удалось удалить ключ с устройства','error');}
   }},'Удалить');
   const api=h('div',{class:'settings-api'},h('b',{},'ИИ-провайдер · OpenRouter'),
     h('small',{},'Один ключ включает текстовый чат и анализ изображений. Не публикуйте его и не отправляйте в переписке.'),
@@ -118,16 +118,14 @@ print("NOVA v5 settings typography polished; Google sign-in removed from the log
 _settings=next(_root.rglob("settings.js"))
 _ss=_settings.read_text(encoding="utf-8")
 _ss,n=_re.subn(
-    r"export async function setSetting\(k,v\) \{.*?\n\}",
-    """export async function setSetting(k,v) {
+    r"export async function setSetting\(k,v(?:,options=\{\})?\) \{.*?\n\}",
+    """export async function setSetting(k,v,options={}) {
   cache[k]=v; apply();
-  if(k==='openrouterKey') {
-    if(!window.NovaAccount?.saveOpenRouterKey) throw new Error('Сначала войдите в аккаунт NOVA.');
-    await window.NovaAccount.saveOpenRouterKey(v||'');
-    await put('settings',{key:k,value:''});
-    return;
-  }
   await put('settings',{key:k,value:v});
+  if(k==='openrouterKey' && options.sync!==false && window.NovaAccount?.saveOpenRouterKey) {
+    return await window.NovaAccount.saveOpenRouterKey(v||'');
+  }
+  return true;
 }""",
     _ss,count=1,flags=_re.S
 )
