@@ -432,7 +432,7 @@ jobs:
           EOF
           cat > web-wrapper/app/build.gradle <<'EOF'
           plugins { id 'com.android.application' }
-          def stableKeystore = file('nova-release.jks')
+          def stableKeystore = file('../nova-release.jks')
           def hasStableSigning = stableKeystore.exists()
           android {
             namespace 'com.xkrellix.nova'
