@@ -575,6 +575,14 @@ jobs:
           grep -q 'nova-screen-isolation-usage' "$(find source -name index.html -print -quit)"
 
 
+      - name: Apply NOVA v12 answer-quality and streaming fixes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/apply-nova-quality-v12.py
+          find source -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do node --check "$file"; done
+          grep -q 'Твоя главная цель — дать правильный' "$(find source -name boot.js -print -quit)"
+          grep -q 'nova-ai-quality-v31' "$(find source -name service-worker.js -print -quit)"
       - name: Copy final patched NOVA assets into Android package
         shell: bash
         run: |
