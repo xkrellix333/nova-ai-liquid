@@ -29,6 +29,8 @@ new="""if(!request.ok){
             }"""
 if old not in b: raise SystemExit("NOVA v10: API error handler anchor not found")
 b=b.replace(old,new,1)
+# Keep provider credentials separate; a DeepSeek key must never be reused for OpenRouter or Gemini.
+b=b.replace("const apiKey=String(savedConfig.key||getSetting('openrouterKey')||'').trim();", "const apiKey=String(savedConfig.keys?.[provider]||(savedConfig.provider===provider?savedConfig.key:'')||(provider==='openrouter'?getSetting('openrouterKey'):'')||'').trim();", 1)
 boot.write_text(b,encoding="utf-8")
 
 css=r"""
@@ -92,6 +94,9 @@ button:active,.btn:active,.icon-btn:active{transform:scale(.97)!important}
 """
 if 'id="nova-v10-chatgpt-layout"' not in page:
     page=page.replace("</head>",css+"\n</head>")
+# Store API keys per provider and restore the matching key when switching services.
+page=page.replace("key:k||old.key||''}", "key:k||((old.provider===p)?old.key:'')||old.keys?.[p]||'',keys:{...(old.keys||{}),[p]:k||old.keys?.[p]||((old.provider===p)?old.key:'')||''}})")
+page=page.replace("key.value='';});", "key.value=(read().keys?.[provider.value]||(read().provider===provider.value?read().key:''))||'';});")
 
 js=r"""
 <script id="nova-v10-clean-controls">
@@ -102,7 +107,7 @@ js=r"""
   const drawer=$('#drawer');if(!drawer)return;
   drawer.querySelectorAll('button,a,[role="button"]').forEach(el=>{
    const t=(el.textContent||'').trim().toLowerCase().replace(/\s+/g,' ');
-   if(el.id==='d-new'||/^(изображение|image|проекты|projects|запланировано|scheduled|ещё|еще|more|\+ чат|чат \+|~)$/.test(t))el.dataset.novaHide='1';
+   if(el.id==='d-new'||/^(изображение|image|проекты|projects|запланировано|scheduled|инструменты|tools|ещё|еще|more|\+ чат|чат \+|~)$/.test(t))el.dataset.novaHide='1';
   });
   let entry=drawer.querySelector('[data-nova-api-entry]');
   if(!entry){
@@ -135,11 +140,11 @@ js=r"""
   const btn=document.createElement('button');btn.type='button';btn.id='nova-api-test';btn.textContent='Проверить подключение';
   actions.append(btn);
   btn.addEventListener('click',async()=>{
-   const cfg=read(),status=$('#nova-api-status');
-   if(!cfg.key||!cfg.baseUrl||!cfg.model){if(status)status.textContent='Сначала сохрани провайдера, модель и API-ключ.';return;}
+   const cfg=read(),status=$('#nova-api-status'),apiKey=cfg.keys?.[cfg.provider]||cfg.key;
+   if(!apiKey||!cfg.baseUrl||!cfg.model){if(status)status.textContent='Сначала сохрани провайдера, модель и API-ключ.';return;}
    btn.disabled=true;btn.textContent='Проверяю…';
    try{
-    const headers={'Authorization':'Bearer '+cfg.key,'Content-Type':'application/json'};
+    const headers={'Authorization':'Bearer '+apiKey,'Content-Type':'application/json'};
     if(cfg.provider==='openrouter'){headers['HTTP-Referer']='https://github.com/xkrellix333/nova-ai-liquid';headers['X-Title']='NOVA AI';}
     const res=await fetch(cfg.baseUrl.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model:cfg.model,messages:[{role:'user',content:'Ответь одним словом: OK'}],max_tokens:8,stream:false})});
     const data=await res.json().catch(()=>({}));
