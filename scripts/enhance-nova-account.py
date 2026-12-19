@@ -60,30 +60,14 @@ window.NovaAccount = {
 boot.write_text(b)
 
 s=settings.read_text()
-old="export async function setSetting(k,v,options={}) {
+old="""export async function setSetting(k, v) { cache[k] = v; apply(); await put('settings', { key: k, value: v }); }"""
+new="""export async function setSetting(k,v,options={}) {
   cache[k]=v; apply();
   await put('settings',{key:k,value:v});
   if(k==='openrouterKey' && options.sync!==false && window.NovaAccount?.saveOpenRouterKey) {
     return await window.NovaAccount.saveOpenRouterKey(v||'');
   }
   return true;
-}"
-new="""export async function setSetting(k,v) {
-  cache[k]=v; apply();
-  if(k==='openrouterKey') {
-    if(window.NovaAccount?.saveOpenRouterKey) {
-      // Account storage is authoritative. A local cache write must not turn
-      // a successful remote save into a misleading error notification.
-      await window.NovaAccount.saveOpenRouterKey(v||'');
-      try { await put('settings',{key:k,value:''}); }
-      catch (error) { console.warn('NOVA: account key saved; local cache cleanup skipped.',error); }
-      return;
-    }
-    // When signed out, keep the key locally so it remains available next launch.
-    await put('settings',{key:k,value:v||''});
-    return;
-  }
-  await put('settings',{key:k,value:v});
 }"""
 if old not in s: raise SystemExit("setSetting function not found")
 s=s.replace(old,new,1)
@@ -94,13 +78,29 @@ export function renderSettings() {
   const field=h('input',{class:'in',type:'password',placeholder:'OpenRouter API-ключ',autocomplete:'off',spellcheck:'false'});
   const status=h('small',{},'Один ключ хранится в аккаунте и доступен после входа на любом устройстве.');
   const save=h('button',{class:'btn primary',onclick:async()=>{
-    const value=field.value.trim(); if(!value.startsWith('sk-or-')){toast('Проверьте формат ключа OpenRouter','error');return;}
+    const value=field.value.trim();
+    if(!value.startsWith('sk-or-')){toast('Проверьте формат ключа OpenRouter','error');return;}
     save.disabled=true;save.textContent='Сохраняю…';
-    const synced=await setSetting('openrouterKey',value);field.value='';status.textContent=synced?'Ключ сохранён и синхронизирован с аккаунтом.':'Ключ сохранён на этом устройстве. Синхронизация аккаунта временно недоступна.';toast('Ключ сохранён');
-    finally{save.disabled=false;save.textContent='Сохранить ключ';}
+    try {
+      const synced=await setSetting('openrouterKey',value);
+      field.value='';
+      status.textContent=synced?'Ключ сохранён и синхронизирован с аккаунтом.':'Ключ сохранён на этом устройстве. Синхронизация аккаунта временно недоступна.';
+      toast('Ключ сохранён');
+    } catch(e) {
+      status.textContent='Не удалось сохранить ключ на устройстве: '+e.message;
+      toast('Не удалось сохранить ключ','error');
+    } finally { save.disabled=false;save.textContent='Сохранить ключ'; }
   }},'Сохранить ключ');
   const clearKey=h('button',{class:'btn ghost',onclick:async()=>{
-    const synced=await setSetting('openrouterKey','');status.textContent=synced?'Ключ удалён из аккаунта.':'Ключ удалён с этого устройства. Синхронизация аккаунта временно недоступна.';toast('Ключ удалён');
+    clearKey.disabled=true;
+    try {
+      const synced=await setSetting('openrouterKey','');
+      status.textContent=synced?'Ключ удалён из аккаунта.':'Ключ удалён с этого устройства. Синхронизация аккаунта временно недоступна.';
+      toast('Ключ удалён');
+    } catch(e) {
+      status.textContent='Не удалось удалить ключ с устройства: '+e.message;
+      toast('Не удалось удалить ключ','error');
+    } finally { clearKey.disabled=false; }
   }},'Удалить ключ');
   const apiCard=h('div',{class:'card nova-settings-card'},h('div',{},h('b',{},'OpenRouter'),h('small',{},'Единый ключ ИИ для всех ваших устройств.')),field,h('div',{class:'row'},save,clearKey),status);
   const stats=h('div',{class:'card nova-settings-card'},h('b',{},'Расход и лимиты'),h('small',{},'Статистика по текущему ключу.'),h('div',{class:'or-stats-body'},'Нажмите «Обновить».'));
