@@ -1,4 +1,5 @@
 name: NOVA 2.0 Native Android
+# Build validation for NOVA native preview
 
 on:
   workflow_dispatch:
