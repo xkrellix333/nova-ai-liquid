@@ -587,7 +587,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -n "${NOVA_KEYSTORE_BASE64:-}" ]]; then
-            echo "$NOVA_KEYSTORE_BASE64" | base64 --decode > web-wrapper/nova-release.jks
+            printf "%s" "$NOVA_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > web-wrapper/nova-release.jks
             test -s web-wrapper/nova-release.jks
             echo "NOVA_KEYSTORE_PASSWORD=$NOVA_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
             echo "NOVA_KEY_ALIAS=$NOVA_KEY_ALIAS" >> "$GITHUB_ENV"
