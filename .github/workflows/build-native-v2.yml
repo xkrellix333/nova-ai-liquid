@@ -1,43 +1,65 @@
 name: NOVA 2.0 Native Android
+
 on:
   workflow_dispatch:
   push:
     branches: [nova-2-native]
     paths: ['nova-native/**', '.github/workflows/build-native-v2.yml']
+
 permissions:
   contents: read
+
+concurrency:
+  group: nova-native-preview
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
+
       - name: Install required Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      # Keep the Android debug signing key between CI runs so APK updates
+      # retain the same certificate and can install over the previous build.
+      - name: Restore persistent NOVA preview signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: nova-preview-signing-v1
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
       - name: Build native NOVA APK
         working-directory: nova-native
         run: gradle --no-daemon --stacktrace assembleDebug
-      - name: Verify APK
+
+      - name: Verify APK package, version and signature
         run: |
-          test -s nova-native/app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging nova-native/app/build/outputs/apk/debug/app-debug.apk | grep -F "package: name='com.xkrellix.nova.preview'"
+          APK=nova-native/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          BADGING=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")
+          echo "$BADGING" | grep -F "package: name='com.xkrellix.nova.preview' versionCode='201' versionName='2.0.1'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: NOVA-2.0-NATIVE-DEBUG
+          name: NOVA-2.0.1-NATIVE-UPDATE
           path: nova-native/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
-
-# Build verification includes a compile and package-id check.
-
-# Rebuild after NOVA purple-glass native UI redesign.
