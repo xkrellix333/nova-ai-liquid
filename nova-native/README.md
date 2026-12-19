@@ -1,0 +1,5 @@
+# NOVA 2.0 — Native Android
+
+This is the isolated native Android rewrite. It uses Kotlin, Jetpack Compose, encrypted local provider keys, and a dedicated GitHub Actions build. The existing NOVA 1.x branch remains untouched.
+
+Initial milestone: native shell, chat screen, provider settings, and separate debug APK workflow. History, memory, streaming, files, voice, and migration are next milestones.
