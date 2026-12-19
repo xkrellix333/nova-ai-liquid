@@ -82,6 +82,29 @@ class MainActivity : ComponentActivity() {
 
 private data class ChatMessage(val id: Long, val role: String, val text: String, val imageAttached: Boolean = false)
 private data class ChatSession(val id: Long, val title: String, val updatedAt: Long, val messages: List<ChatMessage>)
+
+private fun loadChatSessions(prefs: android.content.SharedPreferences): List<ChatSession> = runCatching {
+    val root = JSONArray(prefs.getString("nova_chat_sessions", "[]") ?: "[]")
+    (0 until root.length()).map { i ->
+        val item = root.getJSONObject(i)
+        val arr = item.getJSONArray("messages")
+        val msgs = (0 until arr.length()).map { j ->
+            val m = arr.getJSONObject(j)
+            ChatMessage(m.getLong("id"), m.getString("role"), m.getString("text"), m.optBoolean("imageAttached", false))
+        }
+        ChatSession(item.getLong("id"), item.optString("title", "Новый чат"), item.optLong("updatedAt"), msgs)
+    }.sortedByDescending { it.updatedAt }
+}.getOrDefault(emptyList())
+
+private fun encodeChatSessions(sessions: List<ChatSession>): String {
+    val root = JSONArray()
+    sessions.take(100).forEach { session ->
+        val arr = JSONArray()
+        session.messages.forEach { m -> arr.put(JSONObject().put("id",m.id).put("role",m.role).put("text",m.text).put("imageAttached",m.imageAttached)) }
+        root.put(JSONObject().put("id",session.id).put("title",session.title).put("updatedAt",session.updatedAt).put("messages",arr))
+    }
+    return root.toString()
+}
 private enum class Provider(val title: String, val endpoint: String, val defaultModel: String) {
     OPENROUTER("OpenRouter", "https://openrouter.ai/api/v1/chat/completions", "openrouter/free"),
     DEEPSEEK("DeepSeek", "https://api.deepseek.com/chat/completions", "deepseek-chat")
@@ -101,10 +124,13 @@ private fun NovaApp(activity: ComponentActivity) {
     var model by remember { mutableStateOf(prefs.getString("model", "openrouter/free") ?: "openrouter/free") }
     var apiKey by remember { mutableStateOf(prefs.getString("key_" + provider.name, "") ?: "") }
     var draft by remember { mutableStateOf("") }
+    var sessions by remember { mutableStateOf(loadChatSessions(prefs)) }
+    var currentChatId by remember { mutableLongStateOf(prefs.getLong("active_chat_id", 0L)) }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var imageName by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var messages by remember { mutableStateOf(listOf<ChatMessage>()) }
+    var messages by remember { mutableStateOf(sessions.firstOrNull { it.id == currentChatId }?.messages ?: emptyList()) }
+    var activeCall by remember { mutableStateOf<okhttp3.Call?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var modelMenu by remember { mutableStateOf(false) }
     var attachmentMenu by remember { mutableStateOf(false) }
@@ -120,6 +146,17 @@ private fun NovaApp(activity: ComponentActivity) {
     val listState = rememberLazyListState()
     val client = remember { OkHttpClient.Builder().callTimeout(180, TimeUnit.SECONDS).build() }
     val context = LocalContext.current
+    val persistMessages: (List<ChatMessage>) -> Unit = { updated ->
+        messages = updated
+        if (updated.isNotEmpty()) {
+            val chatId = if (currentChatId == 0L) System.currentTimeMillis() else currentChatId
+            currentChatId = chatId
+            val firstPrompt = updated.firstOrNull { it.role == "user" }?.text ?: "Новый чат"
+            val session = ChatSession(chatId, firstPrompt.replace("\n", " ").take(48), System.currentTimeMillis(), updated)
+            sessions = (listOf(session) + sessions.filterNot { it.id == chatId }).take(100)
+            prefs.edit().putLong("active_chat_id", chatId).putString("nova_chat_sessions", encodeChatSessions(sessions)).apply()
+        }
+    }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { imageUri = uri; imageName = uri.lastPathSegment?.substringAfterLast('/') ?: "Выбрано фото" } }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) draft = (draft + "\\n[Файл: " + (uri.lastPathSegment?.substringAfterLast(":") ?: "документ") + "]").trim() }
 
