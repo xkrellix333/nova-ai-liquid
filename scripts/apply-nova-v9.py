@@ -7,7 +7,7 @@ page=html.read_text(encoding="utf-8"); b=boot.read_text(encoding="utf-8")
 page=page.replace("if(modes&&chat&&scroll&&modes.parentElement!==chat) chat.insertBefore(modes,scroll);","if(!window.NOVA_V9&&modes&&chat&&scroll&&modes.parentElement!==chat) chat.insertBefore(modes,scroll);")
 start=b.find("const apiKey = getSetting('openrouterKey');")
 if start<0: raise SystemExit("NOVA v9: provider transport anchor not found.")
-m=re.search(r"if\s*\(\s*done\s*\)\s*break;\s*\n\s*\}",b[start:])
+m=re.search(r"if\\s*\\(\\s*done\\s*\\)\\s*break;[^\\n]*",b[start:])
 if not m: raise SystemExit("NOVA v9: stream parser end not found.")
 end=start+m.end()
 transport=r"""const savedConfig = (() => { try { return JSON.parse(localStorage.getItem('nova_api_config_v1') || '{}'); } catch { return {}; } })();
@@ -49,8 +49,7 @@ transport=r"""const savedConfig = (() => { try { return JSON.parse(localStorage.
                 const data=v.slice(5).trim();if(data==='[DONE]')return;
                 try{const part=JSON.parse(data).choices?.[0]?.delta?.content;if(typeof part==='string'&&part)yield part;}catch{}
               }
-              if(done)break;
-            }"""
+              if(done)break;"""
 b=b[:start]+transport+b[end:]; boot.write_text(b,encoding="utf-8")
 
 css=r"""
