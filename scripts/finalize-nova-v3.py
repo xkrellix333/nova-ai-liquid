@@ -11,10 +11,18 @@ boot=js/"boot.js"
 history=js/"history.js"
 
 s=settings.read_text(encoding="utf-8")
-s,n=re.subn(r"export async function setSetting\(k,v\) \{.*?\n\}", """export async function setSetting(k,v) {
+s,n=re.subn(
+    r"export async function setSetting\\(k,v(?:,options=\\{\\})?\\) \\{.*?\\n\\}",
+    """export async function setSetting(k,v,options={}) {
   cache[k]=v; apply();
   await put('settings',{key:k,value:v});
-}""", s, count=1, flags=re.S)
+  if(k==='openrouterKey' && options.sync!==false && window.NovaAccount?.saveOpenRouterKey) {
+    return await window.NovaAccount.saveOpenRouterKey(v||'');
+  }
+  return true;
+}""",
+    s, count=1, flags=re.S
+)
 if n!=1: raise SystemExit("Could not switch settings to stable local storage.")
 s=s.replace("Один ключ хранится в аккаунте и доступен после входа на любом устройстве.","Ключ хранится в зашифрованном хранилище приложения на этом устройстве.")
 s=s.replace("Ключ сохранён в аккаунте.","Ключ сохранён на этом устройстве.")
