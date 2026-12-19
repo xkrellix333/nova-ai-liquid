@@ -73,7 +73,7 @@ private fun NovaApp(activity: ComponentActivity) {
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
     }
     var page by remember { mutableStateOf("chat") }
-    var provider by remember { mutableStateOf(Provider.valueOf(prefs.getString("provider", "OPENROUTER") ?: "OPENROUTER")) }
+    var provider by remember { mutableStateOf(runCatching { Provider.valueOf(prefs.getString("provider", "OPENROUTER") ?: "OPENROUTER") }.getOrDefault(Provider.OPENROUTER)) }
     var model by remember { mutableStateOf(prefs.getString("model", "openrouter/free") ?: "openrouter/free") }
     var apiKey by remember { mutableStateOf(prefs.getString("key_" + provider.name, "") ?: "") }
     var draft by remember { mutableStateOf("") }
@@ -210,7 +210,7 @@ private suspend fun askNova(client: OkHttpClient, provider: Provider, model: Str
     val request = Request.Builder().url(provider.endpoint).post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
         .header("Authorization", "Bearer " + apiKey).header("Content-Type", "application/json")
         .apply { if (provider == Provider.OPENROUTER) header("HTTP-Referer", "https://github.com/xkrellix333/nova-ai-liquid").header("X-Title", "NOVA AI") }.build()
-    client.newCall(request).execute().use { response ->
+    return client.newCall(request).execute().use { response ->
         val raw = response.body?.string().orEmpty()
         if (!response.isSuccessful) {
             val detail = runCatching { JSONObject(raw).getJSONObject("error").optString("message") }.getOrNull()
