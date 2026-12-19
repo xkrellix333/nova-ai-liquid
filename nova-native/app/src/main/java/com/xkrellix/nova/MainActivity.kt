@@ -190,6 +190,103 @@ private fun NovaApp(activity: ComponentActivity) {
     }
 }
 
+
+@Composable
+private fun NovaMark(modifier: Modifier = Modifier) {
+    Box(modifier.clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(Color(0xFF9C50FF),Color(0xFF35165F),Color(0xFF151026)))).border(1.dp,Lilac.copy(alpha=.5f),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(7.dp)) {
+            val p=Path().apply {
+                moveTo(size.width*.5f,size.height*.02f)
+                cubicTo(size.width*.63f,size.height*.35f,size.width*.84f,size.height*.38f,size.width*.98f,size.height*.5f)
+                cubicTo(size.width*.65f,size.height*.62f,size.width*.62f,size.height*.84f,size.width*.5f,size.height*.98f)
+                cubicTo(size.width*.38f,size.height*.65f,size.width*.16f,size.height*.62f,size.width*.02f,size.height*.5f)
+                cubicTo(size.width*.35f,size.height*.38f,size.width*.38f,size.height*.16f,size.width*.5f,size.height*.02f)
+                close()
+            }
+            drawPath(p,Brush.verticalGradient(listOf(Color.White,Lilac,Purple)))
+            drawCircle(Color.White,radius=size.minDimension*.05f,center=Offset(size.width*.5f,size.height*.5f))
+        }
+    }
+}
+
+@Composable
+private fun Sidebar(page:String,model:String,requests:Int,tokens:Int,onSelect:(String)->Unit,onNew:()->Unit) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(18.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically) { NovaMark(Modifier.size(44.dp)); Spacer(Modifier.width(12.dp)); Column { Text("NOVA",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=2.sp); Text("Твой ИИ-помощник",fontSize=11.sp,color=Muted) } }
+        Spacer(Modifier.height(24.dp))
+        Button(onClick=onNew,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF7137C8))) { Icon(Icons.Default.Add,null); Spacer(Modifier.width(8.dp)); Text("Новый чат") }
+        Spacer(Modifier.height(22.dp)); Text("РАБОЧЕЕ ПРОСТРАНСТВО",color=Muted,fontSize=10.sp,letterSpacing=1.2.sp); Spacer(Modifier.height(8.dp))
+        DrawerItem("chat","Чат",Icons.Default.ChatBubbleOutline,page,onSelect)
+        DrawerItem("history","История",Icons.Default.History,page,onSelect)
+        DrawerItem("memory","Память",Icons.Default.AutoAwesome,page,onSelect)
+        DrawerItem("limits","Лимиты",Icons.Default.DataUsage,page,onSelect)
+        DrawerItem("settings","Настройки",Icons.Default.Settings,page,onSelect)
+        Spacer(Modifier.weight(1f))
+        Surface(color=Color(0xFF1B1429),shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Line,RoundedCornerShape(18.dp))) {
+            Column(Modifier.padding(14.dp)) { Text("ТЕКУЩАЯ МОДЕЛЬ",color=Muted,fontSize=9.sp); Text(model,maxLines=1,fontSize=12.sp,color=Lilac); Spacer(Modifier.height(8.dp)); Text("$requests запросов  •  ~$tokens токенов",fontSize=10.sp,color=Muted) }
+        }
+    }
+}
+
+@Composable
+private fun DrawerItem(key:String,label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,page:String,onSelect:(String)->Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if(page==key)Color(0xFF2A1B42) else Color.Transparent).clickable{onSelect(key)}.padding(horizontal=13.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
+        Icon(icon,null,tint=if(page==key)Lilac else Muted); Spacer(Modifier.width(13.dp)); Text(label,color=if(page==key)Color.White else Color(0xFFD0C9DC),fontSize=14.sp)
+    }
+}
+
+@Composable
+private fun ModelPicker(provider:Provider,model:String,custom:String,onCustom:(String)->Unit,onProvider:(Provider)->Unit,onChoose:(String)->Unit,onClose:()->Unit) {
+    val models=if(provider==Provider.DEEPSEEK) listOf("deepseek-chat","deepseek-reasoner") else listOf("openrouter/free","deepseek/deepseek-chat","qwen/qwen3-32b:free","meta-llama/llama-3.3-70b-instruct:free")
+    Dialog(onDismissRequest=onClose) {
+        Surface(color=Color(0xFF151020),shape=RoundedCornerShape(25.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Purple.copy(alpha=.55f),RoundedCornerShape(25.dp))) {
+            Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) { Text("Выбор модели",fontSize=21.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f)); IconButton(onClick=onClose){Icon(Icons.Default.Close,null,tint=Muted)} }
+                Text("ПРОВАЙДЕР",fontSize=10.sp,color=Muted)
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { Provider.entries.forEach { p -> FilterChip(selected=provider==p,onClick={onProvider(p)},label={Text(p.title,fontSize=12.sp)}) } }
+                Text("МОДЕЛИ",fontSize=10.sp,color=Muted)
+                models.forEach { m -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(if(model==m)Color(0xFF302047) else Color(0xFF201A2D)).clickable{onChoose(m)}.padding(12.dp),verticalAlignment=Alignment.CenterVertically) { Icon(Icons.Default.AutoAwesome,null,tint=Lilac); Spacer(Modifier.width(9.dp)); Text(m,fontSize=12.sp,modifier=Modifier.weight(1f)); if(model==m) Icon(Icons.Default.CheckCircle,null,tint=Cyan) } }
+                OutlinedTextField(custom,onCustom,Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(13.dp),label={Text("Своя модель")},placeholder={Text("ID модели провайдера")})
+                Button(onClick={if(custom.isNotBlank())onChoose(custom.trim())},enabled=custom.isNotBlank(),modifier=Modifier.fillMaxWidth()) { Text("Использовать модель") }
+            }
+        }
+    }
+}
+
+private fun autoRemember(prompt:String,existing:List<String>):List<String> {
+    val low=prompt.lowercase()
+    val cues=listOf("мне нравится","я предпочитаю","я учусь","мой проект","я разрабатываю","запомни, что","запомни что")
+    if(cues.none{low.contains(it)}) return existing
+    val item=prompt.trim().take(180)
+    if(item.length<12 || item in existing) return existing
+    return (existing+item).takeLast(30)
+}
+
+@Composable
+private fun MemoryPage(memories:List<String>,onDelete:(String)->Unit) {
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        Text("Память NOVA",fontSize=27.sp,fontWeight=FontWeight.Bold)
+        Text("Полезные предпочтения и факты, которые NOVA сохраняет автоматически.",fontSize=12.sp,color=Muted)
+        Spacer(Modifier.height(18.dp))
+        if(memories.isEmpty()) { Surface(color=Panel,shape=RoundedCornerShape(20.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Line,RoundedCornerShape(20.dp))) { Column(Modifier.padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally) { Icon(Icons.Default.AutoAwesome,null,tint=Lilac,modifier=Modifier.size(34.dp)); Spacer(Modifier.height(10.dp)); Text("Пока память пуста",fontWeight=FontWeight.SemiBold); Text("Факты о предпочтениях и проектах будут сохраняться здесь.",color=Muted,fontSize=12.sp) } } }
+        else LazyColumn(verticalArrangement=Arrangement.spacedBy(9.dp)) { items(memories) { item -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Panel).border(1.dp,Line,RoundedCornerShape(15.dp)).padding(12.dp),verticalAlignment=Alignment.CenterVertically) { Icon(Icons.Default.Bookmark,null,tint=Lilac); Spacer(Modifier.width(9.dp)); Text(item,fontSize=12.sp,modifier=Modifier.weight(1f)); IconButton(onClick={onDelete(item)}){Icon(Icons.Default.DeleteOutline,null,tint=Muted)} } } }
+    }
+}
+
+@Composable
+private fun LimitsPage(requests:Int,tokens:Int,onReset:()->Unit) {
+    Column(Modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+        Text("Использование",fontSize=27.sp,fontWeight=FontWeight.Bold); Text("Локальная статистика NOVA на этом устройстве",fontSize=12.sp,color=Muted)
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { UsageCard("Запросы",requests.toString(),Modifier.weight(1f)); UsageCard("Токены ~",tokens.toString(),Modifier.weight(1f)) }
+        Surface(color=Panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Line,RoundedCornerShape(18.dp))) { Column(Modifier.padding(16.dp)) { Text("Важно",fontWeight=FontWeight.SemiBold); Text("Это счётчик NOVA, а не лимит API. Реальные ограничения и стоимость определяет провайдер.",fontSize=12.sp,color=Muted,lineHeight=18.sp) } }
+        OutlinedButton(onClick=onReset,modifier=Modifier.fillMaxWidth()) { Icon(Icons.Default.Refresh,null); Spacer(Modifier.width(8.dp)); Text("Сбросить статистику") }
+    }
+}
+@Composable
+private fun UsageCard(title:String,value:String,modifier:Modifier) {
+    Surface(color=Color(0xFF1B1429),shape=RoundedCornerShape(18.dp),modifier=modifier.border(1.dp,Line,RoundedCornerShape(18.dp))) { Column(Modifier.padding(15.dp)) { Text(title,color=Muted,fontSize=11.sp); Spacer(Modifier.height(7.dp)); Text(value,fontSize=24.sp,fontWeight=FontWeight.Bold,color=Lilac) } }
+}
+
 @Composable
 private fun WaveBackdrop() {
     Canvas(Modifier.fillMaxSize()) {
