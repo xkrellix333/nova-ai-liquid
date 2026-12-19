@@ -10,7 +10,7 @@ if start<0: raise SystemExit("NOVA v9: provider transport anchor not found.")
 pos=b.find("if (done) break;",start)
 if pos<0: pos=b.find("if(done)break;",start)
 if pos<0: raise SystemExit("NOVA v9: stream parser end not found.")
-end=b.find("\\n",pos)
+end=b.find("\n",pos)
 if end<0: end=len(b)
 transport=r"""const savedConfig = (() => { try { return JSON.parse(localStorage.getItem('nova_api_config_v1') || '{}'); } catch { return {}; } })();
             const provider = savedConfig.provider || 'openrouter';
