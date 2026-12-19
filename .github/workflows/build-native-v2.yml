@@ -37,7 +37,7 @@ jobs:
       # Keep the Android debug signing key between CI runs so APK updates
       # retain the same certificate and can install over the previous build.
       - name: Restore persistent NOVA preview signing key
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
           key: nova-preview-signing-v1
@@ -50,17 +50,23 @@ jobs:
         working-directory: nova-native
         run: gradle --no-daemon --stacktrace assembleDebug
 
+      - name: Save persistent NOVA preview signing key
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: nova-preview-signing-v1
+
       - name: Verify APK package, version and signature
         run: |
           APK=nova-native/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           BADGING=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")
-          echo "$BADGING" | grep -F "package: name='com.xkrellix.nova.preview' versionCode='202' versionName='2.0.2'"
+          echo "$BADGING" | grep -F "package: name='com.xkrellix.nova.preview' versionCode='203' versionName='2.0.3'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NOVA-2.0.2-NATIVE-UPDATE
+          name: NOVA-2.0.3-NATIVE-UPDATE
           path: nova-native/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
