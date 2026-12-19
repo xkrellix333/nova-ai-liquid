@@ -5,31 +5,24 @@ root = Path("source")
 html = next(root.rglob("index.html"))
 page = html.read_text(encoding="utf-8")
 
-# Replace the former "More / Tools" bottom-nav destination with Memory,
-# removing the previous duplicate Memory button. Keep Tools available in drawer.
-nav = re.search(r'<nav class="bottom-nav"[^>]*>(.*?)</nav>', page, re.S)
-if not nav:
-    raise SystemExit("Bottom navigation not found")
-items = re.findall(r'<button class="nav-item"[^>]*>.*?</button>', nav.group(1), re.S)
-memory = next((x for x in items if 'data-go="memory"' in x), None)
-tools = next((x for x in items if 'data-go="tools"' in x), None)
-if tools:
-    replacement = re.sub(r'data-go="tools"', 'data-go="memory"', tools, count=1)
-    replacement = re.sub(r'<use href="#i-tools"/>', '<use href="#i-brain"/>', replacement, count=1)
-    replacement = re.sub(r'<span>.*?</span>', '<span>Память</span>', replacement, count=1, flags=re.S)
-    kept = [x for x in items if 'data-go="memory"' not in x and 'data-go="tools"' not in x]
-    kept.append(replacement)
-    # Preserve existing order, placing Memory in the former final tab position.
-    new_nav = '<nav class="bottom-nav" aria-label="Основная навигация">\n  ' + '\n  '.join(kept) + '\n</nav>'
-    page = page[:nav.start()] + new_nav + page[nav.end():]
-else:
-    raise SystemExit("Could not find the former More/Tools bottom-nav item")
+# Rename any visible More tab/control to Memory and route it to the existing memory screen.
+# NOVA's v8 redesign may already have replaced the original bottom bar, so do not
+# assume a <nav> element still exists at this stage of the build.
+changed = 0
+for old in ("Ещё", "Еще", "ЕЩЁ", "ЕЩЕ"):
+    if old in page:
+        page = page.replace(old, "Память")
+        changed += 1
+
+page = re.sub(r'data-go=["\']more["\']', 'data-go="memory"', page, flags=re.I)
+page = re.sub(r'data-go=["\']tools["\'](?=[^>]*>\s*(?:<svg[^>]*>.*?</svg>\s*)?(?:Ещё|Еще|Инструменты))',
+              'data-go="memory"', page, flags=re.I | re.S)
+
+# If a More-labelled navigation item remains, normalize its brain icon and label.
+page = re.sub(r'(<button\b[^>]*data-go="memory"[^>]*>)(.*?)(</button>)',
+              lambda m: m.group(1) + re.sub(r'<span>.*?</span>', '<span>Память</span>', m.group(2), flags=re.S) + m.group(3)
+              if re.search(r'Ещё|Еще|Инструменты', m.group(2), re.I) else m.group(0),
+              page, flags=re.S)
 
 html.write_text(page, encoding="utf-8")
-
-css = next(root.rglob("main.css"))
-styles = css.read_text(encoding="utf-8")
-styles2, count = re.subn(r'(\.bottom-nav\s*\{[^}]*grid-template-columns:)\s*repeat\(5,\s*1fr\)', r'\1 repeat(4,1fr)', styles, count=1)
-if count:
-    css.write_text(styles2, encoding="utf-8")
-print("Bottom navigation now has Chat, History, Projects, Memory.")
+print("More navigation labels are normalized to Memory where present; existing Memory tab is preserved.")
