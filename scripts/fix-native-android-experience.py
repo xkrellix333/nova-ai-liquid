@@ -55,10 +55,10 @@ else:
     raise SystemExit("HTML head missing; cannot enforce mobile app viewport.")
 css = """
 <style id="nova-native-touch">
-html,body{width:100%;min-height:100%;margin:0;overscroll-behavior:none;-webkit-text-size-adjust:100%;touch-action:pan-y}
+html,body{width:100%;min-height:100%;margin:0;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 body{padding-bottom:env(safe-area-inset-bottom,0px)}
 button,[role=button],.nav-item,.icon-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;touch-action:pan-y}
+input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text}
 </style>
 """
 if 'id="nova-native-touch"' not in page:
