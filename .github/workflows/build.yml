@@ -574,6 +574,29 @@ jobs:
           echo "NOVA v6 validation passed."
       - name: Repair and validate Android manifest
         run: python3 scripts/repair-native-manifest-v3.py
+      - name: Remove browser-like gestures and improve Android app behavior
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/fix-native-android-experience.py
+          grep -q 'maximum-scale=1, user-scalable=no' "$(find source -name index.html -print -quit)"
+          grep -q 'setSupportZoom(false)' web-wrapper/app/src/main/java/com/xkrell/nova/MainActivity.java
+          grep -q 'signingConfig signingConfigs.stableDebug' web-wrapper/app/build.gradle
+      - name: Restore persistent APK signing key
+        uses: actions/cache@v4
+        with:
+          path: web-wrapper/nova-stable-debug.jks
+          key: nova-stable-debug-signing-v1
+      - name: Create signing key on first build
+        shell: bash
+        run: |
+          set -euo pipefail
+          PASS='NOVA-local-debug-2026'
+          if [[ ! -s web-wrapper/nova-stable-debug.jks ]]; then
+            keytool -genkeypair -noprompt -storetype JKS -keystore web-wrapper/nova-stable-debug.jks -storepass "$PASS" -keypass "$PASS" -alias nova -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=NOVA AI Debug,O=xkrellix333,C=MD'
+          fi
+          keytool -list -keystore web-wrapper/nova-stable-debug.jks -storepass "$PASS" -alias nova >/dev/null
+          echo "NOVA_STABLE_DEBUG_PASSWORD=$PASS" >> "$GITHUB_ENV"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
