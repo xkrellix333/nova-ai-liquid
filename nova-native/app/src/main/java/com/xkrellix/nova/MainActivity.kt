@@ -131,6 +131,7 @@ private fun NovaApp(activity: ComponentActivity) {
     var busy by remember { mutableStateOf(false) }
     var messages by remember { mutableStateOf(sessions.firstOrNull { it.id == currentChatId }?.messages ?: emptyList()) }
     var activeCall by remember { mutableStateOf<okhttp3.Call?>(null) }
+    var requestJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var modelMenu by remember { mutableStateOf(false) }
     var attachmentMenu by remember { mutableStateOf(false) }
@@ -232,7 +233,7 @@ private fun NovaApp(activity: ComponentActivity) {
                                 thinkingMode = thinkingMode, onThinking = { enabled -> thinkingMode = enabled; if(provider==Provider.DEEPSEEK) { model = if(enabled) "deepseek-reasoner" else "deepseek-chat"; prefs.edit().putString("model",model).apply() } },
                                 searchMode = searchMode, onSearch = { searchMode = it },
                                 busy = busy,
-                                onCancel = { activeCall?.cancel(); activeCall = null; busy = false },
+                                onCancel = { requestJob?.cancel(); activeCall?.cancel(); activeCall = null; busy = false },
                                 selectedImageName = imageName,
                                 onRemoveImage = { imageUri = null; imageName = null },
                                 onSend = {
@@ -245,7 +246,7 @@ private fun NovaApp(activity: ComponentActivity) {
                                         persistMessages(history); busy = true
                                         val assistantId = System.currentTimeMillis() + 1
                                         persistMessages(history + ChatMessage(assistantId, "assistant", ""))
-                                        scope.launch {
+                                        requestJob = scope.launch {
                                             try {
                                                 val encodedImage = requestImage?.let { uri -> withContext(Dispatchers.IO) { encodeImage(activity.contentResolver, uri) } }
                                                 val answer = withContext(Dispatchers.IO) {
@@ -263,7 +264,7 @@ private fun NovaApp(activity: ComponentActivity) {
                                                 if (saved != memories) { memories = saved; prefs.edit().putStringSet("nova_memories", saved.toSet()).apply() }
                                             } catch (e: Exception) {
                                                 if (busy) error = e.message ?: "Не удалось получить ответ."
-                                            } finally { activeCall = null; busy = false }
+                                            } finally { activeCall = null; requestJob = null; busy = false }
                                         }
                                     }
                                 }
@@ -279,7 +280,7 @@ private fun NovaApp(activity: ComponentActivity) {
         }
         }
     }
-    LaunchedEffect(messages.size, busy) {
+    LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length, busy) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
     }
 }
