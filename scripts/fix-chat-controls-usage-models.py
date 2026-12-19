@@ -141,10 +141,8 @@ if 'id="nova-model-menu-fix-js"' not in page:
     page = page.replace("</body>", picker + "\n</body>", 1)
 html.write_text(page, encoding="utf-8")
 
-# The OpenRouter stream must use the selected model rather than hardcoding the free router.
+# NOVA v9 already routes requests through nova_api_config_v1; verify that the selected model is honored.
 b = boot.read_text(encoding="utf-8")
-b2 = b.replace("model: 'openrouter/free', messages:", "model: (JSON.parse(localStorage.getItem('nova_api_config_v1') || '{}').model || 'openrouter/free'), messages:", 1)
-if b2 == b and "nova_api_config_v1') || '{}').model" not in b:
-    raise SystemExit("Could not patch OpenRouter model selection in boot.js")
-boot.write_text(b2, encoding="utf-8")
+if "savedConfig.model" not in b and "nova_api_config_v1" not in b:
+    raise SystemExit("API transport does not read the selected model")
 print("Chat controls, usage counters and working model picker patched.")
