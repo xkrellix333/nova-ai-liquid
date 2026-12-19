@@ -604,6 +604,13 @@ jobs:
           python3 scripts/fix-native-android-experience.py
           grep -q 'maximum-scale=1, user-scalable=no' web-wrapper/app/src/main/assets/index.html
           grep -q 'setSupportZoom(false)' web-wrapper/app/src/main/java/com/xkrellix/nova/MainActivity.java
+      - name: Polish native app feel and restore Android system bars
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/polish-native-app-feel.py
+          grep -q 'NOVA_NATIVE_SYSTEM_BARS' web-wrapper/app/src/main/java/com/xkrellix/nova/MainActivity.java
+          grep -q 'id="nova-native-polish"' web-wrapper/app/src/main/assets/index.html
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
