@@ -3,6 +3,8 @@ import re
 root=Path("source")
 html=next(root.rglob("index.html")); boot=next(root.rglob("boot.js"))
 page=html.read_text(encoding="utf-8"); b=boot.read_text(encoding="utf-8")
+# Prevent the earlier v8 observer from pulling the mode controls away from the composer.
+page=page.replace("if(modes&&chat&&scroll&&modes.parentElement!==chat) chat.insertBefore(modes,scroll);","if(!window.NOVA_V9&&modes&&chat&&scroll&&modes.parentElement!==chat) chat.insertBefore(modes,scroll);")
 start=b.find("const apiKey = getSetting('openrouterKey');")
 if start<0: raise SystemExit("NOVA v9: provider transport anchor not found.")
 marker="if (done) break;\n            }"; end=b.find(marker,start)
@@ -110,6 +112,7 @@ if 'id="nova-v9-black-sidebar"' not in page: page=page.replace("</head>",css+"\n
 js=r"""
 <script id="nova-v9-api-sidebar-controls">
 (()=>{
+ window.NOVA_V9=true;
  const $=s=>document.querySelector(s);
  const defaults={openrouter:{baseUrl:'https://openrouter.ai/api/v1',model:'openrouter/free'},deepseek:{baseUrl:'https://api.deepseek.com/v1',model:'deepseek-chat'},openai:{baseUrl:'https://api.openai.com/v1',model:'gpt-4o-mini'},gemini:{baseUrl:'https://generativelanguage.googleapis.com/v1beta/openai',model:'gemini-2.5-flash'},custom:{baseUrl:'',model:''}};
  const read=()=>{try{return JSON.parse(localStorage.getItem('nova_api_config_v1')||'{}')}catch{return {}}};
