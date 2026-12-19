@@ -563,6 +563,13 @@ jobs:
           node --check "$(find source -name app.js -print -quit)"
           grep -q 'data-go="memory"' "$(find source -name index.html -print -quit)"
           grep -q '>Память</span>' "$(find source -name index.html -print -quit)"
+      - name: Isolate screens and add live usage dashboard
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/fix-screen-isolation-usage.py
+          find source -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do node --check "$file"; done
+          grep -q 'nova-screen-isolation-usage' "$(find source -name index.html -print -quit)"
 
 
       - name: Copy final patched NOVA assets into Android package
