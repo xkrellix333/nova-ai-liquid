@@ -53,35 +53,24 @@ async function load(force=false){
  if(models.length&&!force)return;
  let r=await fetch('https://openrouter.ai/api/v1/models',{headers:{'HTTP-Referer':'https://github.com/xkrellix333/nova-ai-liquid','X-Title':'NOVA AI'}});
  if(!r.ok)throw Error('OpenRouter: '+r.status);
- let j=await r.json();models=(j.data||[]).filter(x=>x.id&&x.pricing);
-}
-function close(){overlay?.remove();overlay=null}
-function choose(m){
- let c=cfg();c.provider='openrouter';c.baseUrl='https://openrouter.ai/api/v1';c.model=m.id;save(c);
- localStorage.setItem(META,JSON.stringify({id:m.id,image:vision(m),name:label(m)}));refresh();close();
- const note=$('#c-notice');if(note){note.hidden=vision(m);note.textContent=vision(m)?'':'Эта модель не поддерживает изображения. Выберите модель с Vision, чтобы отправлять фото.'}
-}
-function render(){
- let list=$('#nova-model-list');if(!list)return;list.replaceChildren();
- let found=models.filter(m=>(m.id+' '+label(m)+' '+(m.description||'')).toLowerCase().includes(q.toLowerCase()));
- for(let [title,items] of [['БЕСПЛАТНЫЕ',found.filter(free)],['ПЛАТНЫЕ',found.filter(m=>!free(m))]]){
-  if(!items.length)continue;let h=document.createElement('div');h.className='nm-section';h.textContent=title+' · '+items.length;list.append(h);
-  for(let m of items){let b=document.createElement('button');b.type='button';b.className='nm-option'+(m.id===current()?' selected':'');
-   let main=document.createElement('span');main.className='nm-main';let n=document.createElement('span');n.className='nm-name';n.textContent=label(m);
-   let meta=document.createElement('span');meta.className='nm-meta';meta.textContent=m.id.split('/')[0]+' · '+(vision(m)?'текст + фото':'только текст');main.append(n,meta);
-   let tag=document.createElement('span');tag.className='nm-tag'+(!free(m)?' paid':'');tag.textContent=free(m)?'FREE':'PAID';b.append(main,tag);
-   b.onclick=()=>choose(m);list.append(b);
+ let j=await r.json(),all=(j.data||[]).filter(x=>x.id&&x.pricing);
+ const pick=(tests,used)=>all.find(m=>!used.has(m.id)&&tests.some(re=>re.test(m.id)));
+ const used=new Set(),chosen=[];
+ const add=(tests)=>{const m=pick(tests,used);if(m){used.add(m.id);chosen.push(m)}};
+ // Короткий список сильных моделей для объяснений, задач и анализа.
+ add([/deepseek.*r1.*:free/i,/deepseek.*reasoner.*:free/i]);
+ add([/qwen.*qwen3.*235b.*:free/i,/qwen.*qwen3.*:free/i]);
+ add([/google.*gemini.*flash.*:free/i,/google.*gemma.*27b.*:free/i,/meta-llama.*70b.*:free/i]);
+ add([/anthropic.*claude.*sonnet/i]);
+ add([/openai.*gpt-5(?!-nano|-mini)/i,/openai.*gpt-4\.1/i]);
+ add([/google.*gemini.*pro/i]);
+ // Если конкретное семейство временно недоступно — подставить ближайшую сильную модель.
+ if(chosen.length<5){
+  for(const m of all.filter(x=>x.id.toLowerCase().includes(':free')&&/deepseek|qwen|google|meta-llama/i.test(x.id)).sort((a,b)=>Number(vision(b))-Number(vision(a)))){
+   if(!used.has(m.id)){used.add(m.id);chosen.push(m);if(chosen.length>=5)break;}
   }
  }
- if(!found.length){let e=document.createElement('div');e.className='nm-section';e.textContent='Модели не найдены';list.append(e)}
-}
-async function open(){
- if(overlay){close();return}
- overlay=document.createElement('div');overlay.id='nova-model-overlay';
- overlay.innerHTML='<section id="nova-model-panel" role="dialog" aria-modal="true"><div id="nova-model-head"><b>Выбрать модель</b><button id="nova-model-close" type="button">×</button></div><input id="nova-model-search" type="search" placeholder="Поиск модели или провайдера…"><div id="nova-model-list"><div class="nm-section">Загрузка моделей…</div></div><div id="nova-model-foot">Список и цены загружаются из OpenRouter. Выбор сохраняется и не меняет историю чатов. DeepSeek остаётся доступен в настройках провайдера.</div></section>';
- overlay.onclick=e=>{if(e.target===overlay)close()};document.body.append(overlay);
- $('#nova-model-close').onclick=close;$('#nova-model-search').oninput=e=>{q=e.target.value;render()};
- try{await load();render()}catch(e){$('#nova-model-list').textContent='Не удалось загрузить модели: '+e.message}
+ models=chosen;
 }
 function checkImageFiles(e){
  const c=cfg();if(c.provider!=='openrouter')return;
