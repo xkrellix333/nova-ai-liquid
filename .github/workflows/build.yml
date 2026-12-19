@@ -515,6 +515,16 @@ jobs:
           grep -q 'nova-v9-api-sidebar-controls' "$(find source -name index.html -print -quit)"
           grep -q 'nova_api_config_v1' "$(find source -name boot.js -print -quit)"
           echo "NOVA v9 validation passed."
+      - name: Apply NOVA v10 runtime fix and refined ChatGPT-style interface
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/apply-nova-v10.py
+          find source -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do node --check "$file"; done
+          grep -q 'nova-v10-chatgpt-layout' "$(find source -name index.html -print -quit)"
+          grep -q 'nova-v10-clean-controls' "$(find source -name index.html -print -quit)"
+          ! grep -q "Ты — NOVA AI.*styleGuide" "$(find source -name boot.js -print -quit)"
+          echo "NOVA v10 validation passed."
       - name: Copy final patched NOVA assets into Android package
         shell: bash
         run: |
