@@ -232,6 +232,7 @@ private fun NovaApp(activity: ComponentActivity) {
                                 thinkingMode = thinkingMode, onThinking = { enabled -> thinkingMode = enabled; if(provider==Provider.DEEPSEEK) { model = if(enabled) "deepseek-reasoner" else "deepseek-chat"; prefs.edit().putString("model",model).apply() } },
                                 searchMode = searchMode, onSearch = { searchMode = it },
                                 busy = busy,
+                                onCancel = { activeCall?.cancel(); activeCall = null; busy = false },
                                 selectedImageName = imageName,
                                 onRemoveImage = { imageUri = null; imageName = null },
                                 onSend = {
@@ -241,20 +242,28 @@ private fun NovaApp(activity: ComponentActivity) {
                                         val visiblePrompt = prompt.ifBlank { "Проанализируй прикреплённое изображение." }
                                         draft = ""; imageUri = null; imageName = null; error = null
                                         val history = messages + ChatMessage(System.currentTimeMillis(), "user", visiblePrompt, requestImage != null)
-                                        messages = history; busy = true
+                                        persistMessages(history); busy = true
+                                        val assistantId = System.currentTimeMillis() + 1
+                                        persistMessages(history + ChatMessage(assistantId, "assistant", ""))
                                         scope.launch {
                                             try {
                                                 val encodedImage = requestImage?.let { uri -> withContext(Dispatchers.IO) { encodeImage(activity.contentResolver, uri) } }
-                                                val answer = withContext(Dispatchers.IO) { askNova(client, provider, model, apiKey, history, thinkingMode, searchMode, encodedImage) }
-                                                messages = messages + ChatMessage(System.currentTimeMillis() + 1, "assistant", answer)
+                                                val answer = withContext(Dispatchers.IO) {
+                                                    askNova(client, provider, model, apiKey, history, thinkingMode, searchMode, encodedImage,
+                                                        onCallCreated = { call -> withContext(Dispatchers.Main) { activeCall = call } },
+                                                        onDelta = { partial -> withContext(Dispatchers.Main) {
+                                                            persistMessages(messages.map { if (it.id == assistantId) it.copy(text = partial) else it })
+                                                        } })
+                                                }
+                                                persistMessages(messages.map { if (it.id == assistantId) it.copy(text = answer) else it })
                                                 requests += 1
                                                 usedTokens += ((prompt.length + answer.length) / 4).coerceAtLeast(1)
                                                 prefs.edit().putInt("usage_requests", requests).putInt("usage_tokens", usedTokens).apply()
                                                 val saved = autoRemember(prompt, memories)
                                                 if (saved != memories) { memories = saved; prefs.edit().putStringSet("nova_memories", saved.toSet()).apply() }
                                             } catch (e: Exception) {
-                                                error = e.message ?: "Не удалось получить ответ."
-                                            } finally { busy = false }
+                                                if (busy) error = e.message ?: "Не удалось получить ответ."
+                                            } finally { activeCall = null; busy = false }
                                         }
                                     }
                                 }
@@ -490,7 +499,7 @@ private fun Composer(
     onModelMenu: (Boolean) -> Unit, onChooseModel: (String) -> Unit, onOpenModelPicker: () -> Unit,
     attachmentMenu:Boolean, onAttachmentMenu:(Boolean)->Unit, onPickImage:()->Unit, onPickFile:()->Unit,
     thinkingMode:Boolean,onThinking:(Boolean)->Unit,searchMode:Boolean,onSearch:(Boolean)->Unit,busy: Boolean,
-    selectedImageName:String?, onRemoveImage:()->Unit, onSend: () -> Unit
+    selectedImageName:String?, onRemoveImage:()->Unit, onSend: () -> Unit, onCancel: () -> Unit
 ) {
     val options = if (provider == Provider.DEEPSEEK) listOf("deepseek-reasoner") else listOf("openrouter/free", "qwen/qwen3-32b:free", "meta-llama/llama-3.3-70b-instruct:free")
     Column(
@@ -524,9 +533,10 @@ private fun Composer(
             )
             Spacer(Modifier.width(7.dp))
             IconButton(
-                onClick = onSend, enabled = (draft.isNotBlank() || selectedImageName != null) && !busy,
-                modifier = Modifier.size(46.dp).clip(CircleShape).background(if (draft.isNotBlank() && !busy) Brush.linearGradient(listOf(Color(0xFF9C45FF), Color(0xFF6324E8))) else Brush.linearGradient(listOf(Color(0xFF44345E), Color(0xFF302641))))
-            ) { Icon(Icons.AutoMirrored.Filled.Send, null, tint = Color.White) }
+                onClick = if (busy) onCancel else onSend,
+                enabled = busy || draft.isNotBlank() || selectedImageName != null,
+                modifier = Modifier.size(46.dp).clip(CircleShape).background(Brush.linearGradient(if (busy) listOf(Color(0xFFFF6688), Color(0xFFB72E55)) else listOf(Color(0xFF9C45FF), Color(0xFF6324E8))))
+            ) { Icon(if (busy) Icons.Default.Stop else Icons.AutoMirrored.Filled.Send, if (busy) "Остановить генерацию" else "Отправить", tint = Color.White) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp), verticalAlignment=Alignment.CenterVertically) {
             Surface(color=Color(0xFF211832),shape=RoundedCornerShape(18.dp),modifier=Modifier.clickable { onOpenModelPicker() }.border(1.dp,Line,RoundedCornerShape(18.dp))) {
@@ -764,7 +774,12 @@ private fun encodeImage(resolver: android.content.ContentResolver, uri: Uri): St
     return Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
 }
 
-private suspend fun askNova(client: OkHttpClient, provider: Provider, model: String, apiKey: String, history: List<ChatMessage>, thinking:Boolean, search:Boolean, imageData:String? = null): String {
+private suspend fun askNova(
+    client: OkHttpClient, provider: Provider, model: String, apiKey: String,
+    history: List<ChatMessage>, thinking: Boolean, search: Boolean, imageData: String? = null,
+    onCallCreated: suspend (okhttp3.Call) -> Unit = {},
+    onDelta: suspend (String) -> Unit = {}
+): String {
     require(apiKey.isNotBlank()) { "Открой Настройки и добавь API-ключ " + provider.title + "." }
     val msgs = JSONArray()
     msgs.put(JSONObject().put("role", "system").put("content", "Ты — NOVA AI, точный и доброжелательный универсальный помощник. Отвечай на языке пользователя, не выдумывай факты, выполняй все пункты заданий и проверяй ответы. Пиши ясно и без лишней воды."))
@@ -783,19 +798,39 @@ private suspend fun askNova(client: OkHttpClient, provider: Provider, model: Str
         val snippets = Regex("(?is)<a[^>]*class=\\\"result__a\\\"[^>]*>(.*?)</a>|<a[^>]*class=\\\"result__snippet[^>]*>(.*?)</a>").findAll(html).map { it.value.replace(Regex("<[^>]+>")," ").replace("&amp;","&").trim() }.take(8).joinToString("\\n")
         msgs.put(JSONObject().put("role","system").put("content","Результаты веб-поиска DuckDuckGo. Проверь их релевантность, не выдумывай ссылки:\\n"+snippets))
     }
-    val payloadObject=JSONObject().put("model",model).put("messages",msgs).put("stream",false)
+    val payloadObject=JSONObject().put("model",model).put("messages",msgs).put("stream",true)
     if (thinking && provider==Provider.OPENROUTER) payloadObject.put("reasoning",JSONObject().put("effort","high"))
     val payload=payloadObject.toString()
     val request = Request.Builder().url(provider.endpoint).post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
         .header("Authorization", "Bearer " + apiKey).header("Content-Type", "application/json")
         .apply { if (provider == Provider.OPENROUTER) header("HTTP-Referer", "https://github.com/xkrellix333/nova-ai-liquid").header("X-Title", "NOVA AI") }.build()
-    return client.newCall(request).execute().use { response ->
-        val raw = response.body?.string().orEmpty()
+    val call = client.newCall(request)
+    onCallCreated(call)
+    return call.execute().use { response ->
         if (!response.isSuccessful) {
+            val raw = response.body?.string().orEmpty()
             val detail = runCatching { JSONObject(raw).getJSONObject("error").optString("message") }.getOrNull()
             throw IllegalStateException(detail?.takeIf { it.isNotBlank() } ?: ("Ошибка " + response.code))
         }
-        val answerMessage=JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
-        answerMessage.optString("content").ifBlank { answerMessage.optString("reasoning") }.ifBlank { "Модель вернула пустой ответ." }
+        val body = response.body ?: throw IllegalStateException("Сервер вернул пустой ответ.")
+        val accumulated = StringBuilder()
+        body.byteStream().bufferedReader().use { reader ->
+            while (true) {
+                val line = reader.readLine() ?: break
+                if (!line.startsWith("data:")) continue
+                val data = line.removePrefix("data:").trim()
+                if (data == "[DONE]") break
+                val delta = runCatching {
+                    val choice = JSONObject(data).getJSONArray("choices").getJSONObject(0)
+                    val part = choice.optJSONObject("delta") ?: return@runCatching ""
+                    part.optString("content").ifBlank { part.optString("reasoning").ifBlank { part.optString("reasoning_content") } }
+                }.getOrDefault("")
+                if (delta.isNotEmpty()) {
+                    accumulated.append(delta)
+                    onDelta(accumulated.toString())
+                }
+            }
+        }
+        accumulated.toString().ifBlank { throw IllegalStateException("Модель вернула пустой ответ.") }
     }
 }
