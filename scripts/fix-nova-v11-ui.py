@@ -19,6 +19,7 @@ css = r"""<style id="nova-v11-final-fixes">
 #drawer [data-go="scheduled"], #drawer [data-go="more"],
 #drawer [data-nova-hide="1"] { display:none!important; }
 #drawer .d-item[data-nova-api-entry] { display:flex!important; }
+#drawer #d-images, #drawer #d-new, #drawer #d-audio { display:none!important; }
 #topbar .orb, .topbar .orb, .topbar .brand-orb, .topbar .logo-orb,
 #topbar .nova-mark, .topbar .nova-mark, #topbar .brand-icon { display:none!important; }
 #c-image, .composer #c-image { display:none!important; visibility:hidden!important; pointer-events:none!important; }
@@ -40,13 +41,13 @@ js = r"""<script id="nova-v11-sidebar-cleanup">
    initialized=true;
   }
   if(drawer){
-   drawer.querySelectorAll('[data-go="projects"],[data-go="tools"],[data-go="image"],[data-go="images"],[data-go="scheduled"],[data-go="more"]').forEach(el=>el.remove());
+   drawer.querySelectorAll('#d-images,#d-new,#d-audio,[data-go="projects"],[data-go="tools"],[data-go="image"],[data-go="images"],[data-go="scheduled"],[data-go="more"]').forEach(el=>el.remove());
    drawer.querySelectorAll('button,a,[role="button"],.d-item').forEach(el=>{
     if(el.hasAttribute('data-nova-api-entry'))return;
-    const t=norm(el.innerText||el.textContent);
+    const t=norm(el.innerText||el.textContent).replace(/^[^\\p{L}\\p{N}]+/u,'');
     const a=norm(el.getAttribute('aria-label')||el.getAttribute('title'));
     const id=norm(el.id);
-    if(blocked.test(t)||blocked.test(a)||id==='d-new')el.remove();
+    if(blocked.test(t)||blocked.test(a)||id==='d-new'||id==='d-images'||id==='d-audio')el.remove();
    });
    const api=drawer.querySelector('[data-nova-api-entry]');
    if(api) drawer.insertBefore(api,drawer.children[1]||drawer.firstChild);
