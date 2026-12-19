@@ -488,9 +488,18 @@ private fun BottomNavigation(page: String, onPage: (String) -> Unit) {
 private fun SettingsPage(provider: Provider, model: String, key: String, onProvider: (Provider) -> Unit, onModel: (String) -> Unit, onKey: (String) -> Unit) {
     var modelText by remember(model) { mutableStateOf(model) }
     var keyText by remember(key) { mutableStateOf(key) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 19.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        Text("Настройки", fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Провайдер и подключение", color = Muted, fontSize = 12.sp)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 19.dp, vertical = 16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Text("Подключения", fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text("Настрой модели и подключи своего провайдера", color = Muted, fontSize = 12.sp)
+        Surface(color = Color(0xFF1B1429), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Line, RoundedCornerShape(20.dp))) {
+            Column(Modifier.padding(16.dp)) {
+                Text("СЕЙЧАС ИСПОЛЬЗУЕТСЯ", color = Muted, fontSize = 9.sp, letterSpacing = 1.3.sp)
+                Spacer(Modifier.height(7.dp))
+                Text(model, color = Lilac, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(provider.title + " • выбранный провайдер", color = Muted, fontSize = 11.sp)
+            }
+        }
+        Text("ПРОВАЙДЕР", color = Muted, fontSize = 10.sp, letterSpacing = 1.3.sp)
         Provider.entries.forEach { p ->
             Surface(
                 color = if (provider == p) Color(0xFF291A43) else Color(0xCC15111F),
@@ -507,11 +516,17 @@ private fun SettingsPage(provider: Provider, model: String, key: String, onProvi
                 }
             }
         }
-        Text("Модель", color = Muted, fontSize = 12.sp)
-        OutlinedTextField(modelText, { modelText = it; onModel(it) }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Название модели") })
-        Text("API-ключ", color = Muted, fontSize = 12.sp)
-        OutlinedTextField(keyText, { keyText = it; onKey(it) }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Ключ провайдера") })
-        Text("Ключ хранится в зашифрованном хранилище устройства.", color = Muted, fontSize = 11.sp)
+        Text("ИДЕНТИФИКАТОР МОДЕЛИ", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
+        OutlinedTextField(modelText, { modelText = it; onModel(it) }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(15.dp), placeholder = { Text("Например, openrouter/free") })
+        Text("API-КЛЮЧ", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
+        OutlinedTextField(keyText, { keyText = it; onKey(it) }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(15.dp), placeholder = { Text("Вставь ключ провайдера") }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), trailingIcon = { Icon(Icons.Default.Key, null, tint = Muted) })
+        Surface(color = Color(0xFF171321), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Lock, null, tint = Cyan, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(9.dp))
+                Text("Ключ хранится в зашифрованном хранилище устройства.", color = Muted, fontSize = 11.sp)
+            }
+        }
     }
 }
 
