@@ -3,7 +3,7 @@ import re
 import xml.etree.ElementTree as ET
 
 base = Path("web-wrapper/app/src/main")
-java = base / "java/com/xkrell/nova/MainActivity.java"
+java = base / "java/com/xkrellix/nova/MainActivity.java"
 manifest = base / "AndroidManifest.xml"
 html = base / "assets/index.html"
 gradle = Path("web-wrapper/app/build.gradle")
