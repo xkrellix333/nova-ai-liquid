@@ -19,26 +19,40 @@ css = r"""<style id="nova-v11-final-fixes">
 #drawer [data-go="scheduled"], #drawer [data-go="more"],
 #drawer [data-nova-hide="1"] { display:none!important; }
 #drawer .d-item[data-nova-api-entry] { display:flex!important; }
-.bottom-nav, .nova-bottom-nav, #bottom-nav { display:none!important; visibility:hidden!important; pointer-events:none!important; }
+#topbar .orb, .topbar .orb, .topbar .brand-orb, .topbar .logo-orb,
+#topbar .nova-mark, .topbar .nova-mark, #topbar .brand-icon { display:none!important; }
+#c-image, .composer #c-image { display:none!important; visibility:hidden!important; pointer-events:none!important; }
+.bottom-nav, .nova-bottom-nav, #bottom-nav, .mobile-bottom-nav, .bottom-switcher,
+#bottom-tabs, .bottom-tabs, [data-bottom-nav] { display:none!important; visibility:hidden!important; pointer-events:none!important; }
 </style>"""
 
 js = r"""<script id="nova-v11-sidebar-cleanup">
 (()=>{
  'use strict';
  const norm=s=>(s||'').replace(/\s+/g,' ').trim().toLowerCase();
- const blocked=/^(проекты|projects|изображение|изображения|image|images|запланировано|запланированные|scheduled|ещё|еще|more|~)$/i;
+ const blocked=/^(проекты|projects|изображение|изображения|image|images|запланировано|запланированные|scheduled|инструменты|tools|ещё|еще|more|~|\+ чат|чат \+|\+ новый чат)$/i;
+ let initialized=false;
  function clean(){
   const drawer=document.querySelector('#drawer');
+  if(!initialized){
+   const idleStop=document.querySelector('#c-stop');
+   if(idleStop) idleStop.hidden=true;
+   initialized=true;
+  }
   if(drawer){
    drawer.querySelectorAll('[data-go="projects"],[data-go="tools"],[data-go="image"],[data-go="images"],[data-go="scheduled"],[data-go="more"]').forEach(el=>el.remove());
    drawer.querySelectorAll('button,a,[role="button"],.d-item').forEach(el=>{
     if(el.hasAttribute('data-nova-api-entry'))return;
     const t=norm(el.innerText||el.textContent);
     const a=norm(el.getAttribute('aria-label')||el.getAttribute('title'));
-    if(blocked.test(t)||blocked.test(a))el.remove();
+    const id=norm(el.id);
+    if(blocked.test(t)||blocked.test(a)||id==='d-new')el.remove();
    });
+   const api=drawer.querySelector('[data-nova-api-entry]');
+   if(api) drawer.insertBefore(api,drawer.children[1]||drawer.firstChild);
   }
-  document.querySelectorAll('.bottom-nav,.nova-bottom-nav,#bottom-nav').forEach(el=>el.remove());
+  }
+  document.querySelectorAll('.bottom-nav,.nova-bottom-nav,#bottom-nav,.mobile-bottom-nav,.bottom-switcher,#bottom-tabs,.bottom-tabs,[data-bottom-nav]').forEach(el=>el.remove());
   document.querySelectorAll('button,a,[role="button"],.nav-item,span').forEach(el=>{
    if(el.closest('#nova-model-panel'))return;
    const t=norm(el.innerText||el.textContent),a=norm(el.getAttribute('aria-label')||el.getAttribute('title'));
