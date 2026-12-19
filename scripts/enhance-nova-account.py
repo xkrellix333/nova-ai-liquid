@@ -24,23 +24,33 @@ if "window.NovaAccount" not in b:
 if (!session) await login();
 window.NovaAccount = {
   async saveOpenRouterKey(value) {
-    const access=await token();
-    const response=await fetch(URL_+'/rest/v1/nova_user_settings?on_conflict=user_id',{
-      method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+access,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},
-      body:JSON.stringify({user_id:session.uid,openrouter_key:value||''})
-    });
-    if(!response.ok) throw new Error('Не удалось сохранить ключ в аккаунте. Проверьте таблицу NOVA в Supabase ('+response.status+').');
+    try {
+      const access=await token();
+      const response=await fetch(URL_+'/rest/v1/nova_user_settings?on_conflict=user_id',{
+        method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+access,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},
+        body:JSON.stringify({user_id:session.uid,openrouter_key:value||''})
+      });
+      if(!response.ok){console.warn('NOVA account key sync unavailable:',response.status);return false;}
+      return true;
+    } catch(error) { console.warn('NOVA account key sync unavailable:',error);return false; }
   },
   async syncOpenRouterKey() {
-    const access=await token();
-    const response=await fetch(URL_+'/rest/v1/nova_user_settings?select=openrouter_key&user_id=eq.'+encodeURIComponent(session.uid),{
-      headers:{apikey:KEY,Authorization:'Bearer '+access}
-    });
-    if(!response.ok) throw new Error('Не удалось загрузить ключ из аккаунта ('+response.status+').');
-    const rows=await response.json();
-    const {getSetting,setSetting}=await import('./settings.js');
-    if(rows[0] && typeof rows[0].openrouter_key==='string') await setSetting('openrouterKey',rows[0].openrouter_key);
-    else { const legacy=getSetting('openrouterKey')||''; if(legacy) await this.saveOpenRouterKey(legacy); else await setSetting('openrouterKey',''); }
+    try {
+      const access=await token();
+      const response=await fetch(URL_+'/rest/v1/nova_user_settings?select=openrouter_key&user_id=eq.'+encodeURIComponent(session.uid),{
+        headers:{apikey:KEY,Authorization:'Bearer '+access}
+      });
+      if(!response.ok){console.warn('NOVA account key table unavailable:',response.status);return false;}
+      const rows=await response.json();
+      const {getSetting,setSetting}=await import('./settings.js');
+      if(rows[0] && typeof rows[0].openrouter_key==='string') {
+        await setSetting('openrouterKey',rows[0].openrouter_key,{sync:false});
+      } else {
+        const local=getSetting('openrouterKey')||'';
+        if(local) await this.saveOpenRouterKey(local);
+      }
+      return true;
+    } catch(error) { console.warn('NOVA account key sync unavailable:',error);return false; }
   },
   logout() { auth('logout',undefined,session.access).catch(()=>{}); drop(); }
 };
@@ -50,7 +60,14 @@ window.NovaAccount = {
 boot.write_text(b)
 
 s=settings.read_text()
-old="export async function setSetting(k, v) { cache[k] = v; apply(); await put('settings', { key: k, value: v }); }"
+old="export async function setSetting(k,v,options={}) {
+  cache[k]=v; apply();
+  await put('settings',{key:k,value:v});
+  if(k==='openrouterKey' && options.sync!==false && window.NovaAccount?.saveOpenRouterKey) {
+    return await window.NovaAccount.saveOpenRouterKey(v||'');
+  }
+  return true;
+}"
 new="""export async function setSetting(k,v) {
   cache[k]=v; apply();
   if(k==='openrouterKey') {
@@ -79,13 +96,11 @@ export function renderSettings() {
   const save=h('button',{class:'btn primary',onclick:async()=>{
     const value=field.value.trim(); if(!value.startsWith('sk-or-')){toast('Проверьте формат ключа OpenRouter','error');return;}
     save.disabled=true;save.textContent='Сохраняю…';
-    try{await setSetting('openrouterKey',value);field.value='';status.textContent='Ключ сохранён в аккаунте.';toast('Ключ сохранён');}
-    catch(e){status.textContent=e.message;toast(e.message,'error');}
+    const synced=await setSetting('openrouterKey',value);field.value='';status.textContent=synced?'Ключ сохранён и синхронизирован с аккаунтом.':'Ключ сохранён на этом устройстве. Синхронизация аккаунта временно недоступна.';toast('Ключ сохранён');
     finally{save.disabled=false;save.textContent='Сохранить ключ';}
   }},'Сохранить ключ');
   const clearKey=h('button',{class:'btn ghost',onclick:async()=>{
-    try{await setSetting('openrouterKey','');status.textContent='Ключ удалён из аккаунта.';toast('Ключ удалён');}
-    catch(e){status.textContent=e.message;toast(e.message,'error');}
+    const synced=await setSetting('openrouterKey','');status.textContent=synced?'Ключ удалён из аккаунта.':'Ключ удалён с этого устройства. Синхронизация аккаунта временно недоступна.';toast('Ключ удалён');
   }},'Удалить ключ');
   const apiCard=h('div',{class:'card nova-settings-card'},h('div',{},h('b',{},'OpenRouter'),h('small',{},'Единый ключ ИИ для всех ваших устройств.')),field,h('div',{class:'row'},save,clearKey),status);
   const stats=h('div',{class:'card nova-settings-card'},h('b',{},'Расход и лимиты'),h('small',{},'Статистика по текущему ключу.'),h('div',{class:'or-stats-body'},'Нажмите «Обновить».'));
