@@ -31,6 +31,6 @@ input,textarea,[contenteditable=true]{scroll-margin-block:100px}
 </style>
 """
 if 'id="nova-native-polish"' not in page:
-    page = page.replace("</head>", css + "\\n</head>", 1)
+    page = page.replace("</head>", css + "\n</head>", 1)
 html.write_text(page, encoding="utf-8")
 print("Applied NOVA purple-wave background and restrained native-app transitions.")
