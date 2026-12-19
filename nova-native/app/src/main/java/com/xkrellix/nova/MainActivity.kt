@@ -7,7 +7,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,8 +26,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,17 +46,19 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-private val Ink = Color(0xFF080811)
-private val Panel = Color(0xFF171626)
-private val Purple = Color(0xFF9B72FF)
-private val Muted = Color(0xFF9291A8)
-private val Cyan = Color(0xFF72DDF2)
+private val Ink = Color(0xFF05040B)
+private val Panel = Color(0xFF14111F)
+private val Purple = Color(0xFF9B55FF)
+private val Lilac = Color(0xFFC7A4FF)
+private val Muted = Color(0xFF9992AD)
+private val Cyan = Color(0xFF83DDF2)
+private val Line = Color(0xFF392653)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(8, 8, 17)
-        window.navigationBarColor = android.graphics.Color.rgb(8, 8, 17)
+        window.statusBarColor = android.graphics.Color.rgb(5, 4, 11)
+        window.navigationBarColor = android.graphics.Color.rgb(5, 4, 11)
         setContent { NovaApp(this) }
     }
 }
@@ -80,94 +86,284 @@ private fun NovaApp(activity: ComponentActivity) {
     var busy by remember { mutableStateOf(false) }
     var messages by remember { mutableStateOf(listOf<ChatMessage>()) }
     var error by remember { mutableStateOf<String?>(null) }
+    var modelMenu by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val client = remember { OkHttpClient.Builder().callTimeout(180, TimeUnit.SECONDS).build() }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel, primary = Purple, secondary = Cyan)) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1A122B), Ink, Color(0xFF090D19))))) {
+        Box(Modifier.fillMaxSize().background(Ink)) {
+            WaveBackdrop()
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Purple, Color(0xFF4E3B9A)))), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.AutoAwesome, null, tint = Color.White)
-                    }
-                    Spacer(Modifier.width(11.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("NOVA", fontWeight = FontWeight.Bold, letterSpacing = 2.sp, fontSize = 17.sp)
-                        Text(if (page == "chat") model else pageTitle(page), color = Muted, fontSize = 11.sp)
-                    }
-                    IconButton(onClick = { page = "settings" }) { Icon(Icons.Default.Settings, null, tint = Muted) }
-                }
-                AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "page") { current ->
+                Header(page, model, onNew = { messages = emptyList(); draft = ""; error = null }, onSettings = { page = "settings" })
+                AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "nova-page") { current ->
                     when (current) {
                         "settings" -> SettingsPage(provider, model, apiKey,
-                            onProvider = { p -> provider = p; model = p.defaultModel; apiKey = prefs.getString("key_" + p.name, "") ?: ""; prefs.edit().putString("provider", p.name).putString("model", model).apply() },
+                            onProvider = { p ->
+                                provider = p; model = p.defaultModel
+                                apiKey = prefs.getString("key_" + p.name, "") ?: ""
+                                prefs.edit().putString("provider", p.name).putString("model", model).apply()
+                            },
                             onModel = { model = it; prefs.edit().putString("model", it).apply() },
                             onKey = { apiKey = it; prefs.edit().putString("key_" + provider.name, it).apply() })
-                        "history" -> InfoPage("История", "Сохранённые диалоги появятся здесь.")
-                        "memory" -> InfoPage("Память", "Управление контекстом NOVA появится здесь.")
+                        "history" -> SimplePage("История", "Твои недавние диалоги", Icons.Default.History,
+                            "Здесь будут собираться сохранённые разговоры NOVA.")
+                        "memory" -> SimplePage("Память", "Контекст NOVA", Icons.Default.AutoAwesome,
+                            "Здесь появятся сохранённые факты и настройки памяти.")
                         else -> Column(Modifier.fillMaxSize()) {
-                            LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp), state = listState,
-                                contentPadding = PaddingValues(vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                                if (messages.isEmpty()) item { Welcome(model) }
+                            LazyColumn(
+                                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp),
+                                state = listState,
+                                contentPadding = PaddingValues(top = 12.dp, bottom = 18.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                if (messages.isEmpty()) item {
+                                    WelcomeScreen(
+                                        onPrompt = { draft = it },
+                                        model = model
+                                    )
+                                }
                                 items(messages, key = { it.id }) { MessageView(it) }
-                                if (busy) item { Text("NOVA думает…", color = Cyan, fontSize = 13.sp) }
+                                if (busy) item { ThinkingIndicator() }
                             }
-                            error?.let { Text(it, color = Color(0xFFFF8C9B), modifier = Modifier.padding(horizontal = 18.dp), fontSize = 12.sp) }
-                            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp).clip(RoundedCornerShape(25.dp)).background(Color(0xDD191827)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                BasicTextField(draft, { draft = it }, Modifier.weight(1f).padding(8.dp), textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
-                                    decorationBox = { inner -> Box { if (draft.isEmpty()) Text("Написать NOVA…", color = Muted); inner() } })
-                                IconButton(enabled = draft.isNotBlank() && !busy, onClick = {
+                            error?.let {
+                                Text(it, color = Color(0xFFFF91A5), modifier = Modifier.padding(horizontal = 18.dp, vertical = 5.dp), fontSize = 12.sp)
+                            }
+                            Composer(
+                                draft = draft,
+                                onDraft = { draft = it },
+                                provider = provider,
+                                modelMenu = modelMenu,
+                                onModelMenu = { modelMenu = it },
+                                onChooseModel = { model = it; prefs.edit().putString("model", it).apply() },
+                                busy = busy,
+                                onSend = {
                                     val prompt = draft.trim()
-                                    draft = ""; error = null
-                                    val history = messages + ChatMessage(System.currentTimeMillis(), "user", prompt)
-                                    messages = history; busy = true
-                                    scope.launch {
-                                        try {
-                                            val answer = withContext(Dispatchers.IO) { askNova(client, provider, model, apiKey, history) }
-                                            messages = messages + ChatMessage(System.currentTimeMillis() + 1, "assistant", answer)
-                                        } catch (e: Exception) { error = e.message ?: "Не удалось получить ответ." }
-                                        finally { busy = false }
+                                    if (prompt.isNotEmpty() && !busy) {
+                                        draft = ""; error = null
+                                        val history = messages + ChatMessage(System.currentTimeMillis(), "user", prompt)
+                                        messages = history; busy = true
+                                        scope.launch {
+                                            try {
+                                                val answer = withContext(Dispatchers.IO) { askNova(client, provider, model, apiKey, history) }
+                                                messages = messages + ChatMessage(System.currentTimeMillis() + 1, "assistant", answer)
+                                            } catch (e: Exception) {
+                                                error = e.message ?: "Не удалось получить ответ."
+                                            } finally { busy = false }
+                                        }
                                     }
-                                }, modifier = Modifier.clip(CircleShape).background(Purple)) { Icon(Icons.AutoMirrored.Filled.Send, null, tint = Color.White) }
-                            }
+                                }
+                            )
                         }
                     }
                 }
-                NavigationBar(containerColor = Color(0xF20D0C18), tonalElevation = 0.dp) {
-                    listOf(Triple("chat", "Чат", Icons.Default.ChatBubbleOutline), Triple("history", "История", Icons.Default.History), Triple("memory", "Память", Icons.Default.Memory), Triple("settings", "Настройки", Icons.Default.Settings)).forEach { (key, label, icon) ->
-                        NavigationBarItem(selected = page == key, onClick = { page = key }, icon = { Icon(icon, null) }, label = { Text(label, fontSize = 10.sp) })
-                    }
-                }
+                BottomNavigation(page) { page = it }
             }
         }
     }
-    LaunchedEffect(messages.size) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1) }
+    LaunchedEffect(messages.size, busy) {
+        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
+    }
 }
 
-private fun pageTitle(page: String) = when(page) { "settings" -> "Настройки"; "history" -> "История"; "memory" -> "Память"; else -> "NOVA AI" }
+@Composable
+private fun WaveBackdrop() {
+    Canvas(Modifier.fillMaxSize()) {
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF11091F), Ink, Color(0xFF090817))))
+        val w = size.width
+        val h = size.height
+        val glow = Color(0xFF7B2CFF)
+        val top = Path().apply {
+            moveTo(-w * .1f, h * .22f)
+            cubicTo(w * .22f, h * .05f, w * .45f, h * .2f, w * .68f, h * .08f)
+            cubicTo(w * .83f, h * .01f, w * 1.02f, h * .12f, w * 1.1f, h * .17f)
+        }
+        drawPath(top, glow.copy(alpha = .34f), style = Stroke(width = 2.dp.toPx()))
+        val bottom = Path().apply {
+            moveTo(-w * .12f, h * .82f)
+            cubicTo(w * .18f, h * .69f, w * .38f, h * .88f, w * .58f, h * .79f)
+            cubicTo(w * .78f, h * .7f, w * .9f, h * .83f, w * 1.1f, h * .73f)
+        }
+        drawPath(bottom, Brush.linearGradient(listOf(Color.Transparent, glow.copy(alpha = .55f), Color.Transparent)), style = Stroke(width = 2.4.dp.toPx()))
+        drawCircle(glow.copy(alpha = .07f), radius = w * .48f, center = Offset(w * .5f, h * .34f))
+    }
+}
 
 @Composable
-private fun Welcome(model: String) {
-    Column(Modifier.fillMaxWidth().padding(top = 72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(92.dp).clip(RoundedCornerShape(30.dp)).background(Brush.linearGradient(listOf(Color(0xFFB9A0FF), Purple, Color(0xFF30215B)))), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(42.dp))
+private fun Header(page: String, model: String, onNew: () -> Unit, onSettings: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(43.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF5721A1), Color(0xFF21133E)))).border(1.dp, Purple.copy(alpha = .45f), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+            Text("N", fontSize = 27.sp, fontWeight = FontWeight.Black, color = Lilac)
+        }
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f)) {
+            Text("NOVA", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.5.sp)
+            Text(if (page == "chat") model else pageTitle(page), fontSize = 10.sp, color = Muted, maxLines = 1)
+        }
+        IconButton(onClick = onNew) {
+            Icon(Icons.Default.Add, "Новый чат", tint = Lilac, modifier = Modifier.size(25.dp))
+        }
+        IconButton(onClick = onSettings) {
+            Icon(Icons.Default.Tune, "Настройки", tint = Muted)
+        }
+    }
+}
+
+@Composable
+private fun WelcomeScreen(model: String, onPrompt: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(142.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val c = Offset(size.width / 2, size.height / 2)
+                drawCircle(Purple.copy(alpha = .13f), radius = size.minDimension * .48f, center = c)
+                drawCircle(Purple.copy(alpha = .45f), radius = size.minDimension * .39f, center = c, style = Stroke(width = 1.2.dp.toPx()))
+                val star = Path().apply {
+                    moveTo(c.x, c.y - size.height * .43f)
+                    cubicTo(c.x + 5, c.y - 15, c.x + 18, c.y - 5, c.x + size.width * .43f, c.y)
+                    cubicTo(c.x + 18, c.y + 5, c.x + 5, c.y + 15, c.x, c.y + size.height * .43f)
+                    cubicTo(c.x - 5, c.y + 15, c.x - 18, c.y + 5, c.x - size.width * .43f, c.y)
+                    cubicTo(c.x - 18, c.y - 5, c.x - 5, c.y - 15, c.x, c.y - size.height * .43f)
+                    close()
+                }
+                drawPath(star, Brush.verticalGradient(listOf(Color.White, Lilac, Purple)))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Чем займёмся?", fontSize = 29.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.7).sp)
+        Spacer(Modifier.height(8.dp))
+        Text("Твой универсальный ИИ-помощник", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(26.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SuggestionCard("Учёба", Icons.Default.School, Modifier.weight(1f)) { onPrompt("Помоги мне с учёбой: ") }
+            SuggestionCard("Идеи", Icons.Default.Lightbulb, Modifier.weight(1f)) { onPrompt("Помоги придумать идеи для ") }
+            SuggestionCard("Код", Icons.Default.Code, Modifier.weight(1f)) { onPrompt("Помоги написать код для ") }
         }
         Spacer(Modifier.height(22.dp))
-        Text("Чем займёмся?", fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
-        Text("Спроси что угодно — NOVA поможет разобраться.", color = Muted, fontSize = 13.sp)
-        Spacer(Modifier.height(18.dp))
+        Text("АКТИВНАЯ МОДЕЛЬ", color = Muted, fontSize = 9.sp, letterSpacing = 1.8.sp)
+        Spacer(Modifier.height(5.dp))
         Text(model, color = Cyan, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun SuggestionCard(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(22.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xD51C1230), Color(0xCC100D1D))))
+            .border(1.dp, Line, RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 17.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        Icon(icon, null, tint = Lilac, modifier = Modifier.size(27.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Icon(Icons.Default.ChevronRight, null, tint = Muted, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun Composer(
+    draft: String, onDraft: (String) -> Unit, provider: Provider, modelMenu: Boolean,
+    onModelMenu: (Boolean) -> Unit, onChooseModel: (String) -> Unit, busy: Boolean, onSend: () -> Unit
+) {
+    val options = if (provider == Provider.DEEPSEEK)
+        listOf("deepseek-chat", "deepseek-reasoner")
+    else listOf("openrouter/free", "deepseek/deepseek-chat", "qwen/qwen3-32b:free", "meta-llama/llama-3.3-70b-instruct:free")
+    Column(
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 7.dp, bottom = 8.dp)
+            .clip(RoundedCornerShape(27.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xF21B1528), Color(0xF20D0B17))))
+            .border(1.dp, Purple.copy(alpha = .48f), RoundedCornerShape(27.dp))
+            .padding(horizontal = 13.dp, vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFF241A39)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Add, null, tint = Lilac)
+            }
+            Spacer(Modifier.width(10.dp))
+            BasicTextField(
+                value = draft, onValueChange = onDraft, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 42.dp).padding(vertical = 10.dp),
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp, lineHeight = 21.sp),
+                decorationBox = { inner -> Box { if (draft.isEmpty()) Text("Спросить NOVA...", color = Muted, fontSize = 15.sp); inner() } }
+            )
+            Spacer(Modifier.width(7.dp))
+            IconButton(
+                onClick = onSend, enabled = draft.isNotBlank() && !busy,
+                modifier = Modifier.size(46.dp).clip(CircleShape).background(if (draft.isNotBlank() && !busy) Brush.linearGradient(listOf(Color(0xFF9C45FF), Color(0xFF6324E8))) else Brush.linearGradient(listOf(Color(0xFF44345E), Color(0xFF302641))))
+            ) { Icon(Icons.AutoMirrored.Filled.Send, null, tint = Color.White) }
+        }
+        Row(Modifier.padding(start = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                Surface(
+                    color = Color(0xFF211832), shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.clickable { onModelMenu(true) }.border(1.dp, Line, RoundedCornerShape(18.dp))
+                ) {
+                    Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.AutoAwesome, null, tint = Lilac, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(provider.title, fontSize = 11.sp)
+                        Icon(Icons.Default.ExpandMore, null, tint = Muted, modifier = Modifier.size(17.dp))
+                    }
+                }
+                DropdownMenu(expanded = modelMenu, onDismissRequest = { onModelMenu(false) }) {
+                    options.forEach { option ->
+                        DropdownMenuItem(text = { Text(option, fontSize = 12.sp) }, onClick = { onChooseModel(option); onModelMenu(false) })
+                    }
+                }
+            }
+            Spacer(Modifier.width(9.dp))
+            Text(if (busy) "NOVA думает…" else "Модель", color = Muted, fontSize = 10.sp)
+        }
     }
 }
 
 @Composable
 private fun MessageView(message: ChatMessage) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (message.role == "user") Alignment.End else Alignment.Start) {
-        if (message.role == "assistant") Text("NOVA", color = Purple, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.3.sp)
-        Surface(color = if (message.role == "user") Color(0xFF29213F) else Color.Transparent, shape = RoundedCornerShape(17.dp)) {
-            Text(message.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), color = Color.White, fontSize = 15.sp, lineHeight = 22.sp)
+        if (message.role == "assistant") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(21.dp).clip(RoundedCornerShape(7.dp)).background(Purple), contentAlignment = Alignment.Center) {
+                    Text("N", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(7.dp))
+                Text("NOVA", color = Lilac, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.3.sp)
+            }
+            Spacer(Modifier.height(5.dp))
+        }
+        Surface(
+            color = if (message.role == "user") Color(0xFF2A1D42) else Color(0x99120F1C),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.widthIn(max = 330.dp).then(if (message.role == "assistant") Modifier.border(1.dp, Line.copy(alpha = .7f), RoundedCornerShape(18.dp)) else Modifier)
+        ) {
+            Text(message.text, Modifier.padding(horizontal = 15.dp, vertical = 12.dp), color = Color.White, fontSize = 15.sp, lineHeight = 22.sp)
+        }
+    }
+}
+
+@Composable
+private fun ThinkingIndicator() {
+    Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(15.dp), color = Lilac, strokeWidth = 2.dp)
+        Spacer(Modifier.width(9.dp))
+        Text("NOVA думает…", color = Cyan, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun BottomNavigation(page: String, onPage: (String) -> Unit) {
+    NavigationBar(containerColor = Color(0xF20B0913), tonalElevation = 0.dp) {
+        listOf(
+            Triple("chat", "Чат", Icons.Default.ChatBubbleOutline),
+            Triple("history", "История", Icons.Default.History),
+            Triple("memory", "Память", Icons.Default.AutoAwesome),
+            Triple("settings", "Настройки", Icons.Default.Tune)
+        ).forEach { (key, label, icon) ->
+            NavigationBarItem(selected = page == key, onClick = { onPage(key) },
+                icon = { Icon(icon, null) }, label = { Text(label, fontSize = 10.sp) })
         }
     }
 }
@@ -176,29 +372,51 @@ private fun MessageView(message: ChatMessage) {
 private fun SettingsPage(provider: Provider, model: String, key: String, onProvider: (Provider) -> Unit, onModel: (String) -> Unit, onKey: (String) -> Unit) {
     var modelText by remember(model) { mutableStateOf(model) }
     var keyText by remember(key) { mutableStateOf(key) }
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Подключение ИИ", fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
-        Text("Провайдер", color = Muted, fontSize = 12.sp)
+    Column(Modifier.fillMaxSize().padding(horizontal = 19.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Text("Настройки", fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text("Провайдер и подключение", color = Muted, fontSize = 12.sp)
         Provider.entries.forEach { p ->
-            Surface(color = if (provider == p) Purple.copy(alpha = .2f) else Panel, shape = RoundedCornerShape(15.dp),
-                modifier = Modifier.fillMaxWidth().clickable { onProvider(p); modelText = p.defaultModel; keyText = "" }) {
-                Text(p.title, Modifier.padding(16.dp))
+            Surface(
+                color = if (provider == p) Color(0xFF291A43) else Color(0xCC15111F),
+                shape = RoundedCornerShape(17.dp),
+                modifier = Modifier.fillMaxWidth().border(1.dp, if (provider == p) Purple.copy(alpha = .7f) else Line, RoundedCornerShape(17.dp)).clickable {
+                    onProvider(p); modelText = p.defaultModel; keyText = ""
+                }
+            ) {
+                Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Cloud, null, tint = Lilac)
+                    Spacer(Modifier.width(12.dp))
+                    Text(p.title, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                    if (provider == p) Icon(Icons.Default.CheckCircle, null, tint = Lilac)
+                }
             }
         }
         Text("Модель", color = Muted, fontSize = 12.sp)
         OutlinedTextField(modelText, { modelText = it; onModel(it) }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Название модели") })
         Text("API-ключ", color = Muted, fontSize = 12.sp)
-        OutlinedTextField(keyText, { keyText = it; onKey(it) }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Вставь ключ провайдера") })
-        Text("Ключ шифруется на устройстве. У каждого провайдера отдельный ключ.", color = Muted, fontSize = 11.sp)
+        OutlinedTextField(keyText, { keyText = it; onKey(it) }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Ключ провайдера") })
+        Text("Ключ хранится в зашифрованном хранилище устройства.", color = Muted, fontSize = 11.sp)
     }
 }
 
 @Composable
-private fun InfoPage(title: String, description: String) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text(description, color = Muted)
+private fun SimplePage(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, description: String) {
+    Column(Modifier.fillMaxSize().padding(22.dp), horizontalAlignment = Alignment.Start) {
+        Text(title, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(28.dp))
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xCC15111F)).border(1.dp, Line, RoundedCornerShape(24.dp)).padding(25.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(icon, null, tint = Lilac, modifier = Modifier.size(38.dp))
+                Spacer(Modifier.height(14.dp))
+                Text(description, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+            }
+        }
     }
+}
+
+private fun pageTitle(page: String) = when(page) {
+    "settings" -> "Настройки"; "history" -> "История"; "memory" -> "Память"; else -> "NOVA AI"
 }
 
 private suspend fun askNova(client: OkHttpClient, provider: Provider, model: String, apiKey: String, history: List<ChatMessage>): String {
