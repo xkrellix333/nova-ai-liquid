@@ -1,13 +1,19 @@
 package com.xkrellix.nova
 
 import android.os.Bundle
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -90,6 +96,9 @@ private fun NovaApp(activity: ComponentActivity) {
     var messages by remember { mutableStateOf(listOf<ChatMessage>()) }
     var error by remember { mutableStateOf<String?>(null) }
     var modelMenu by remember { mutableStateOf(false) }
+    var attachmentMenu by remember { mutableStateOf(false) }
+    var thinkingMode by remember { mutableStateOf(false) }
+    var searchMode by remember { mutableStateOf(false) }
     var showModelPicker by remember { mutableStateOf(false) }
     var customModel by remember { mutableStateOf("") }
     var requests by remember { mutableIntStateOf(prefs.getInt("usage_requests", 0)) }
@@ -99,6 +108,9 @@ private fun NovaApp(activity: ComponentActivity) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val client = remember { OkHttpClient.Builder().callTimeout(180, TimeUnit.SECONDS).build() }
+    val context = LocalContext.current
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) draft = (draft + "\\n[Изображение: " + (uri.lastPathSegment ?: "файл") + "]").trim() }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) draft = (draft + "\\n[Файл: " + (uri.lastPathSegment?.substringAfterLast(":") ?: "документ") + "]").trim() }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel, primary = Purple, secondary = Cyan)) {
         ModalNavigationDrawer(drawerState = drawerState, scrimColor = Color.Black.copy(alpha = .7f), drawerContent = {
@@ -111,7 +123,7 @@ private fun NovaApp(activity: ComponentActivity) {
         Box(Modifier.fillMaxSize().background(Ink)) {
             WaveBackdrop()
             Column(Modifier.fillMaxSize()) {
-                Header(page, model, onMenu = { scope.launch { drawerState.open() } }, onNew = { messages = emptyList(); draft = ""; error = null }, onSettings = { page = "settings" })
+                Header(page, model, onMenu = { scope.launch { drawerState.open() } }, onNew = { messages = emptyList(); draft = ""; error = null })
                 AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "nova-page") { current ->
                     when (current) {
                         "settings" -> SettingsPage(provider, model, apiKey,
@@ -153,6 +165,11 @@ private fun NovaApp(activity: ComponentActivity) {
                                 onModelMenu = { modelMenu = it },
                                 onChooseModel = { model = it; prefs.edit().putString("model", it).apply() },
                                 onOpenModelPicker = { showModelPicker = true },
+                                attachmentMenu = attachmentMenu, onAttachmentMenu = { attachmentMenu = it },
+                                onPickImage = { attachmentMenu = false; imagePicker.launch("image/*") },
+                                onPickFile = { attachmentMenu = false; filePicker.launch(arrayOf("*/*")) },
+                                thinkingMode = thinkingMode, onThinking = { thinkingMode = it },
+                                searchMode = searchMode, onSearch = { searchMode = it },
                                 busy = busy,
                                 onSend = {
                                     val prompt = draft.trim()
@@ -162,7 +179,7 @@ private fun NovaApp(activity: ComponentActivity) {
                                         messages = history; busy = true
                                         scope.launch {
                                             try {
-                                                val answer = withContext(Dispatchers.IO) { askNova(client, provider, model, apiKey, history) }
+                                                val answer = withContext(Dispatchers.IO) { askNova(client, provider, model, apiKey, history, thinkingMode, searchMode) }
                                                 messages = messages + ChatMessage(System.currentTimeMillis() + 1, "assistant", answer)
                                                 requests += 1
                                                 usedTokens += ((prompt.length + answer.length) / 4).coerceAtLeast(1)
@@ -222,8 +239,10 @@ private fun Sidebar(page:String,model:String,requests:Int,tokens:Int,onSelect:(S
         DrawerItem("history","История",Icons.Default.History,page,onSelect)
         DrawerItem("memory","Память",Icons.Default.AutoAwesome,page,onSelect)
         DrawerItem("limits","Лимиты",Icons.Default.DataUsage,page,onSelect)
-        DrawerItem("settings","Настройки",Icons.Default.Settings,page,onSelect)
         Spacer(Modifier.weight(1f))
+        Divider(color=Line.copy(alpha=.7f))
+        DrawerItem("settings","Настройки",Icons.Default.Settings,page,onSelect)
+        Spacer(Modifier.height(10.dp))
         Surface(color=Color(0xFF1B1429),shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Line,RoundedCornerShape(18.dp))) {
             Column(Modifier.padding(14.dp)) { Text("ТЕКУЩАЯ МОДЕЛЬ",color=Muted,fontSize=9.sp); Text(model,maxLines=1,fontSize=12.sp,color=Lilac); Spacer(Modifier.height(8.dp)); Text("$requests запросов  •  ~$tokens токенов",fontSize=10.sp,color=Muted) }
         }
@@ -239,7 +258,7 @@ private fun DrawerItem(key:String,label:String,icon:androidx.compose.ui.graphics
 
 @Composable
 private fun ModelPicker(provider:Provider,model:String,custom:String,onCustom:(String)->Unit,onProvider:(Provider)->Unit,onChoose:(String)->Unit,onClose:()->Unit) {
-    val models=if(provider==Provider.DEEPSEEK) listOf("deepseek-chat","deepseek-reasoner") else listOf("openrouter/free","deepseek/deepseek-chat","qwen/qwen3-32b:free","meta-llama/llama-3.3-70b-instruct:free")
+    val models=if(provider==Provider.DEEPSEEK) listOf("deepseek-reasoner") else listOf("openrouter/free","qwen/qwen3-32b:free","meta-llama/llama-3.3-70b-instruct:free")
     Dialog(onDismissRequest=onClose) {
         Surface(color=Color(0xFF151020),shape=RoundedCornerShape(25.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Purple.copy(alpha=.55f),RoundedCornerShape(25.dp))) {
             Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
@@ -313,7 +332,7 @@ private fun WaveBackdrop() {
 }
 
 @Composable
-private fun Header(page: String, model: String, onMenu: () -> Unit, onNew: () -> Unit, onSettings: () -> Unit) {
+private fun Header(page: String, model: String, onMenu: () -> Unit, onNew: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -327,9 +346,6 @@ private fun Header(page: String, model: String, onMenu: () -> Unit, onNew: () ->
         }
         IconButton(onClick = onNew) {
             Icon(Icons.Default.Add, "Новый чат", tint = Lilac, modifier = Modifier.size(25.dp))
-        }
-        IconButton(onClick = onSettings) {
-            Icon(Icons.Default.Tune, "Настройки", tint = Muted)
         }
     }
 }
@@ -390,11 +406,11 @@ private fun SuggestionCard(title: String, icon: androidx.compose.ui.graphics.vec
 @Composable
 private fun Composer(
     draft: String, onDraft: (String) -> Unit, provider: Provider, modelMenu: Boolean,
-    onModelMenu: (Boolean) -> Unit, onChooseModel: (String) -> Unit, onOpenModelPicker: () -> Unit, busy: Boolean, onSend: () -> Unit
+    onModelMenu: (Boolean) -> Unit, onChooseModel: (String) -> Unit, onOpenModelPicker: () -> Unit,
+    attachmentMenu:Boolean, onAttachmentMenu:(Boolean)->Unit, onPickImage:()->Unit, onPickFile:()->Unit,
+    thinkingMode:Boolean,onThinking:(Boolean)->Unit,searchMode:Boolean,onSearch:(Boolean)->Unit,busy: Boolean, onSend: () -> Unit
 ) {
-    val options = if (provider == Provider.DEEPSEEK)
-        listOf("deepseek-chat", "deepseek-reasoner")
-    else listOf("openrouter/free", "deepseek/deepseek-chat", "qwen/qwen3-32b:free", "meta-llama/llama-3.3-70b-instruct:free")
+    val options = if (provider == Provider.DEEPSEEK) listOf("deepseek-reasoner") else listOf("openrouter/free", "qwen/qwen3-32b:free", "meta-llama/llama-3.3-70b-instruct:free")
     Column(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 7.dp, bottom = 8.dp)
             .clip(RoundedCornerShape(27.dp))
@@ -403,7 +419,13 @@ private fun Composer(
             .padding(horizontal = 13.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onOpenModelPicker, modifier = Modifier.size(38.dp).clip(CircleShape).background(Color(0xFF241A39))) { Icon(Icons.Default.Add, "Выбрать модель", tint = Lilac) }
+            Box {
+                IconButton(onClick = { onAttachmentMenu(true) }, modifier = Modifier.size(38.dp).clip(CircleShape).background(Color(0xFF241A39))) { Icon(Icons.Default.Add, "Добавить вложение", tint = Lilac) }
+                DropdownMenu(expanded=attachmentMenu,onDismissRequest={onAttachmentMenu(false)}) {
+                    DropdownMenuItem(text={Text("Фото и изображения")},leadingIcon={Icon(Icons.Default.Image,null)},onClick=onPickImage)
+                    DropdownMenuItem(text={Text("Файлы и документы")},leadingIcon={Icon(Icons.Default.AttachFile,null)},onClick=onPickFile)
+                }
+            }
             Spacer(Modifier.width(10.dp))
             BasicTextField(
                 value = draft, onValueChange = onDraft, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 42.dp).padding(vertical = 10.dp),
@@ -416,27 +438,16 @@ private fun Composer(
                 modifier = Modifier.size(46.dp).clip(CircleShape).background(if (draft.isNotBlank() && !busy) Brush.linearGradient(listOf(Color(0xFF9C45FF), Color(0xFF6324E8))) else Brush.linearGradient(listOf(Color(0xFF44345E), Color(0xFF302641))))
             ) { Icon(Icons.AutoMirrored.Filled.Send, null, tint = Color.White) }
         }
-        Row(Modifier.padding(start = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box {
-                Surface(
-                    color = Color(0xFF211832), shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.clickable { onModelMenu(true) }.border(1.dp, Line, RoundedCornerShape(18.dp))
-                ) {
-                    Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.AutoAwesome, null, tint = Lilac, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(provider.title, fontSize = 11.sp)
-                        Icon(Icons.Default.ExpandMore, null, tint = Muted, modifier = Modifier.size(17.dp))
-                    }
-                }
-                DropdownMenu(expanded = modelMenu, onDismissRequest = { onModelMenu(false) }) {
-                    options.forEach { option ->
-                        DropdownMenuItem(text = { Text(option, fontSize = 12.sp) }, onClick = { onChooseModel(option); onModelMenu(false) })
-                    }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp), verticalAlignment=Alignment.CenterVertically) {
+            Surface(color=Color(0xFF211832),shape=RoundedCornerShape(18.dp),modifier=Modifier.clickable { onOpenModelPicker() }.border(1.dp,Line,RoundedCornerShape(18.dp))) {
+                Row(Modifier.padding(horizontal=10.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Icon(Icons.Default.AutoAwesome,null,tint=Lilac,modifier=Modifier.size(15.dp)); Spacer(Modifier.width(5.dp))
+                    Text(if(provider==Provider.DEEPSEEK) "DeepSeek" else "Модель",fontSize=11.sp); Icon(Icons.Default.ExpandMore,null,tint=Muted,modifier=Modifier.size(16.dp))
                 }
             }
-            Spacer(Modifier.width(9.dp))
-            Text(if (busy) "NOVA думает…" else "Модель", color = Muted, fontSize = 10.sp)
+            FilterChip(selected=thinkingMode,onClick={onThinking(!thinkingMode)},label={Text("Размышление",fontSize=10.sp)},leadingIcon={Icon(Icons.Default.Psychology,null,modifier=Modifier.size(15.dp))})
+            FilterChip(selected=searchMode,onClick={onSearch(!searchMode)},label={Text("Поиск",fontSize=10.sp)},leadingIcon={Icon(Icons.Default.Search,null,modifier=Modifier.size(15.dp))})
+        }
         }
     }
 }
@@ -478,7 +489,7 @@ private fun BottomNavigation(page: String, onPage: (String) -> Unit) {
             Triple("chat", "Чат", Icons.Default.ChatBubbleOutline),
             Triple("history", "История", Icons.Default.History),
             Triple("memory", "Память", Icons.Default.AutoAwesome),
-            Triple("settings", "Настройки", Icons.Default.Tune)
+            Triple("limits", "Лимиты", Icons.Default.DataUsage)
         ).forEach { (key, label, icon) ->
             NavigationBarItem(selected = page == key, onClick = { onPage(key) },
                 icon = { Icon(icon, null) }, label = { Text(label, fontSize = 10.sp) })
@@ -552,12 +563,21 @@ private fun pageTitle(page: String) = when(page) {
     "settings" -> "Настройки"; "history" -> "История"; "memory" -> "Память"; else -> "NOVA AI"
 }
 
-private suspend fun askNova(client: OkHttpClient, provider: Provider, model: String, apiKey: String, history: List<ChatMessage>): String {
+private suspend fun askNova(client: OkHttpClient, provider: Provider, model: String, apiKey: String, history: List<ChatMessage>, thinking:Boolean, search:Boolean): String {
     require(apiKey.isNotBlank()) { "Открой Настройки и добавь API-ключ " + provider.title + "." }
     val msgs = JSONArray()
     msgs.put(JSONObject().put("role", "system").put("content", "Ты — NOVA AI, точный и доброжелательный универсальный помощник. Отвечай на языке пользователя, не выдумывай факты, выполняй все пункты заданий и проверяй ответы. Пиши ясно и без лишней воды."))
     history.takeLast(24).forEach { msgs.put(JSONObject().put("role", it.role).put("content", it.text)) }
-    val payload = JSONObject().put("model", model).put("messages", msgs).put("stream", false).toString()
+    if (search && history.lastOrNull()?.role == "user") {
+        val q = history.last().text
+        val searchUrl = okhttp3.HttpUrl.Builder().scheme("https").host("html.duckduckgo.com").addPathSegment("html").addQueryParameter("q", q).build()
+        val html = runCatching { client.newCall(Request.Builder().url(searchUrl).header("User-Agent","Mozilla/5.0").build()).execute().use { it.body?.string().orEmpty().take(12000) } }.getOrDefault("")
+        val snippets = Regex("(?is)<a[^>]*class=\\\"result__a\\\"[^>]*>(.*?)</a>|<a[^>]*class=\\\"result__snippet[^>]*>(.*?)</a>").findAll(html).map { it.value.replace(Regex("<[^>]+>")," ").replace("&amp;","&").trim() }.take(8).joinToString("\\n")
+        msgs.put(JSONObject().put("role","system").put("content","Результаты веб-поиска DuckDuckGo. Проверь их релевантность, не выдумывай ссылки:\\n"+snippets))
+    }
+    val payloadObject=JSONObject().put("model",model).put("messages",msgs).put("stream",false)
+    if (thinking && provider==Provider.OPENROUTER) payloadObject.put("reasoning",JSONObject().put("effort","high"))
+    val payload=payloadObject.toString()
     val request = Request.Builder().url(provider.endpoint).post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
         .header("Authorization", "Bearer " + apiKey).header("Content-Type", "application/json")
         .apply { if (provider == Provider.OPENROUTER) header("HTTP-Referer", "https://github.com/xkrellix333/nova-ai-liquid").header("X-Title", "NOVA AI") }.build()
@@ -567,6 +587,7 @@ private suspend fun askNova(client: OkHttpClient, provider: Provider, model: Str
             val detail = runCatching { JSONObject(raw).getJSONObject("error").optString("message") }.getOrNull()
             throw IllegalStateException(detail?.takeIf { it.isNotBlank() } ?: ("Ошибка " + response.code))
         }
-        JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content").ifBlank { "Модель вернула пустой ответ." }
+        val answerMessage=JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
+        answerMessage.optString("content").ifBlank { answerMessage.optString("reasoning") }.ifBlank { "Модель вернула пустой ответ." }
     }
 }
