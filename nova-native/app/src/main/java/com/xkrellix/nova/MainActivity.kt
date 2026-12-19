@@ -169,7 +169,7 @@ private fun NovaApp(activity: ComponentActivity) {
                                 attachmentMenu = attachmentMenu, onAttachmentMenu = { attachmentMenu = it },
                                 onPickImage = { attachmentMenu = false; imagePicker.launch("image/*") },
                                 onPickFile = { attachmentMenu = false; filePicker.launch(arrayOf("*/*")) },
-                                thinkingMode = thinkingMode, onThinking = { thinkingMode = it },
+                                thinkingMode = thinkingMode, onThinking = { enabled -> thinkingMode = enabled; if(provider==Provider.DEEPSEEK) { model = if(enabled) "deepseek-reasoner" else "deepseek-chat"; prefs.edit().putString("model",model).apply() } },
                                 searchMode = searchMode, onSearch = { searchMode = it },
                                 busy = busy,
                                 onSend = {
@@ -274,7 +274,7 @@ private fun modelDisplayName(id:String):String = when(id) {
 
 @Composable
 private fun ModelPicker(provider:Provider,model:String,custom:String,onCustom:(String)->Unit,onProvider:(Provider)->Unit,onChoose:(String)->Unit,onClose:()->Unit) {
-    val models=if(provider==Provider.DEEPSEEK) listOf("deepseek-reasoner") else listOf("openrouter/free","qwen/qwen3-32b:free","meta-llama/llama-3.3-70b-instruct:free")
+    val models=if(provider==Provider.DEEPSEEK) listOf("deepseek-chat","deepseek-reasoner") else listOf("openrouter/free","qwen/qwen3-32b:free","meta-llama/llama-3.3-70b-instruct:free")
     Dialog(onDismissRequest=onClose) {
         Surface(color=Color(0xFF151020),shape=RoundedCornerShape(25.dp),modifier=Modifier.fillMaxWidth().border(1.dp,Purple.copy(alpha=.55f),RoundedCornerShape(25.dp))) {
             Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
