@@ -80,3 +80,6 @@ if "nova-usage-stats" not in page:
     page = page.replace("</head>", style + "\n</head>", 1)
 html.write_text(page)
 print("OpenRouter usage dashboard injected.")
+
+# Add the dynamic in-chat OpenRouter model selector.
+exec(compile(Path('scripts/add-nova-model-picker.py').read_text(encoding='utf-8'), 'scripts/add-nova-model-picker.py', 'exec'))
