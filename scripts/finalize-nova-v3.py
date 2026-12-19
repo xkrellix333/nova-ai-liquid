@@ -12,7 +12,7 @@ history=js/"history.js"
 
 s=settings.read_text(encoding="utf-8")
 s,n=re.subn(
-    r"export async function setSetting\\(k,v(?:,options=\\{\\})?\\) \\{.*?\\n\\}",
+    r"export async function setSetting\(k,v(?:,options=\{\})?\) \{.*?\n\}",
     """export async function setSetting(k,v,options={}) {
   cache[k]=v; apply();
   await put('settings',{key:k,value:v});
