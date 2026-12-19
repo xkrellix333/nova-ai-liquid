@@ -7,7 +7,7 @@ page = html.read_text(encoding="utf-8")
 c = chat.read_text(encoding="utf-8")
 
 # Count provider requests locally, once per attempt.
-if "novaUsageCounted" not in c:
+if "nova_usage_total" not in c:
     anchor = "async function run() {\n  hideNotice();"
     if anchor not in c:
         raise SystemExit("Chat request entry point not found")
