@@ -6,18 +6,39 @@ plugins {
 android {
     namespace = "com.xkrellix.nova"
     compileSdk = 35
+
     defaultConfig {
         applicationId = "com.xkrellix.nova"
         minSdk = 26
         targetSdk = 35
-        versionCode = 200
-        versionName = "2.0.0"
+        versionCode = 201
+        versionName = "2.0.1"
     }
+
+    signingConfigs {
+        create("preview") {
+            storeFile = rootProject.file("preview-signing.keystore")
+            storePassword = "novapreview2026"
+            keyAlias = "nova-preview"
+            keyPassword = "novapreview2026"
+            storeType = "PKCS12"
+        }
+    }
+
     buildTypes {
-        debug { applicationIdSuffix = ".preview" }
-        release { isMinifyEnabled = false }
+        debug {
+            applicationIdSuffix = ".preview"
+            signingConfig = signingConfigs.getByName("preview")
+        }
+        release {
+            isMinifyEnabled = false
+        }
     }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
