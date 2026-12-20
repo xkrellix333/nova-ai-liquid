@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class ChatMessage(val id: Long, val role: String, val text: String, val imageAttached: Boolean = false)
+private data class ChatMessage(val id: Long, val role: String, val text: String, val imageAttached: Boolean = false, val thinkingStatus: String = "", val thinkingDone: Boolean = false)
 private data class ChatSession(val id: Long, val title: String, val updatedAt: Long, val messages: List<ChatMessage>)
 
 private fun loadChatSessions(prefs: android.content.SharedPreferences): List<ChatSession> = runCatching {
@@ -100,7 +100,7 @@ private fun loadChatSessions(prefs: android.content.SharedPreferences): List<Cha
         val arr = item.getJSONArray("messages")
         val msgs = (0 until arr.length()).map { j ->
             val m = arr.getJSONObject(j)
-            ChatMessage(m.getLong("id"), m.getString("role"), m.getString("text"), m.optBoolean("imageAttached", false))
+            ChatMessage(m.getLong("id"), m.getString("role"), m.getString("text"), m.optBoolean("imageAttached", false), m.optString("thinkingStatus", ""), m.optBoolean("thinkingDone", false))
         }
         ChatSession(item.getLong("id"), item.optString("title", "Новый чат"), item.optLong("updatedAt"), msgs)
     }.sortedByDescending { it.updatedAt }
@@ -110,7 +110,7 @@ private fun encodeChatSessions(sessions: List<ChatSession>): String {
     val root = JSONArray()
     sessions.take(100).forEach { session ->
         val arr = JSONArray()
-        session.messages.forEach { m -> arr.put(JSONObject().put("id",m.id).put("role",m.role).put("text",m.text).put("imageAttached",m.imageAttached)) }
+        session.messages.forEach { m -> arr.put(JSONObject().put("id",m.id).put("role",m.role).put("text",m.text).put("imageAttached",m.imageAttached).put("thinkingStatus",m.thinkingStatus).put("thinkingDone",m.thinkingDone)) }
         root.put(JSONObject().put("id",session.id).put("title",session.title).put("updatedAt",session.updatedAt).put("messages",arr))
     }
     return root.toString()
@@ -217,7 +217,6 @@ private fun NovaApp(activity: ComponentActivity) {
                                     )
                                 }
                                 items(messages, key = { it.id }) { MessageView(it) }
-                                if (busy) item { ThinkingIndicator() }
                             }
                             error?.let {
                                 Text(it, color = Color(0xFFFF91A5), modifier = Modifier.padding(horizontal = 18.dp, vertical = 5.dp), fontSize = 12.sp)
@@ -248,18 +247,18 @@ private fun NovaApp(activity: ComponentActivity) {
                                         val history = messages + ChatMessage(System.currentTimeMillis(), "user", visiblePrompt, requestImage != null)
                                         persistMessages(history); busy = true
                                         val assistantId = System.currentTimeMillis() + 1
-                                        persistMessages(history + ChatMessage(assistantId, "assistant", ""))
+                                        persistMessages(history + ChatMessage(assistantId, "assistant", "", thinkingStatus = "Анализирую запрос…"))
                                         requestJob = scope.launch {
                                             try {
                                                 val encodedImage = requestImage?.let { uri -> withContext(Dispatchers.IO) { encodeImage(activity.contentResolver, uri) } }
                                                 val answer = withContext(Dispatchers.IO) {
                                                     askNova(client, provider, model, apiKey, history, thinkingMode, searchMode, encodedImage,
                                                         onCallCreated = { call -> withContext(Dispatchers.Main) { activeCall = call } },
-                                                        onDelta = { partial -> withContext(Dispatchers.Main) {
-                                                            persistMessages(messages.map { if (it.id == assistantId) it.copy(text = partial) else it })
+                                                        onThinkingStatus = { status -> withContext(Dispatchers.Main) {
+                                                            persistMessages(messages.map { if (it.id == assistantId) it.copy(thinkingStatus = status) else it })
                                                         } })
                                                 }
-                                                persistMessages(messages.map { if (it.id == assistantId) it.copy(text = answer) else it })
+                                                persistMessages(messages.map { if (it.id == assistantId) it.copy(text = answer, thinkingStatus = "Анализ завершён", thinkingDone = true) else it })
                                                 requests += 1
                                                 usedTokens += ((prompt.length + answer.length) / 4).coerceAtLeast(1)
                                                 prefs.edit().putInt("usage_requests", requests).putInt("usage_tokens", usedTokens).apply()
@@ -586,6 +585,7 @@ private fun Composer(
 @Composable
 private fun MessageView(message: ChatMessage) {
     val clipboard = LocalClipboardManager.current
+    var thinkingExpanded by remember(message.id) { mutableStateOf(false) }
     val codePattern = Regex("```([a-zA-Z0-9_+-]*)\\n?([\\s\\S]*?)```")
     val codeBlocks = codePattern.findAll(message.text).map { it.groupValues[2].trimEnd() }.toList()
     val plainText = codePattern.replace(message.text, "").trim()
@@ -597,6 +597,21 @@ private fun MessageView(message: ChatMessage) {
                 Text("NOVA", color = Lilac, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.3.sp)
             }
             Spacer(Modifier.height(5.dp))
+        }
+        if (message.role == "assistant" && message.thinkingStatus.isNotBlank()) {
+            Surface(color = Color(0xFF171222), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp).border(1.dp, Purple.copy(alpha = .35f), RoundedCornerShape(14.dp)).animateContentSize().clickable { thinkingExpanded = !thinkingExpanded }) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (!message.thinkingDone) CircularProgressIndicator(Modifier.size(14.dp), color = Lilac, strokeWidth = 1.8.dp) else Icon(Icons.Default.CheckCircle, null, tint = Cyan, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(8.dp)); Text("Размышление", color = Lilac, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(message.thinkingStatus, color = Muted, fontSize = 10.sp, maxLines = 1); Spacer(Modifier.width(5.dp))
+                        Icon(if (thinkingExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = Muted, modifier = Modifier.size(18.dp))
+                    }
+                    AnimatedVisibility(visible = thinkingExpanded, enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { -it / 5 }, exit = fadeOut(tween(120))) {
+                        Text(if (message.thinkingDone) "Обработка запроса завершена. Ниже представлен ответ модели." else "NOVA обрабатывает запрос. Скрытые внутренние рассуждения модели не отображаются.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 9.dp))
+                    }
+                }
+            }
         }
         Surface(
             color = if (message.role == "user") Color(0xFF2A1D42) else Color(0x99120F1C),
@@ -810,7 +825,7 @@ private suspend fun askNova(
     client: OkHttpClient, provider: Provider, model: String, apiKey: String,
     history: List<ChatMessage>, thinking: Boolean, search: Boolean, imageData: String? = null,
     onCallCreated: suspend (okhttp3.Call) -> Unit = {},
-    onDelta: suspend (String) -> Unit = {}
+    onThinkingStatus: suspend (String) -> Unit = {}
 ): String {
     require(apiKey.isNotBlank()) { "Открой Настройки и добавь API-ключ " + provider.title + "." }
     val msgs = JSONArray()
@@ -846,23 +861,27 @@ private suspend fun askNova(
         }
         val body = response.body ?: throw IllegalStateException("Сервер вернул пустой ответ.")
         val accumulated = StringBuilder()
+        var reasoningSeen = false
+        onThinkingStatus("Анализирую запрос…")
         body.byteStream().bufferedReader().use { reader ->
             while (true) {
                 val line = reader.readLine() ?: break
                 if (!line.startsWith("data:")) continue
                 val data = line.removePrefix("data:").trim()
                 if (data == "[DONE]") break
-                val delta = runCatching {
+                val parsed = runCatching {
                     val choice = JSONObject(data).getJSONArray("choices").getJSONObject(0)
-                    val part = choice.optJSONObject("delta") ?: return@runCatching ""
-                    part.optString("content").ifBlank { part.optString("reasoning").ifBlank { part.optString("reasoning_content") } }
-                }.getOrDefault("")
-                if (delta.isNotEmpty()) {
-                    accumulated.append(delta)
-                    onDelta(accumulated.toString())
+                    val part = choice.optJSONObject("delta") ?: return@runCatching Pair("", false)
+                    Pair(part.optString("content"), part.optString("reasoning").isNotBlank() || part.optString("reasoning_content").isNotBlank())
+                }.getOrDefault(Pair("", false))
+                if (parsed.second && !reasoningSeen) { reasoningSeen = true; onThinkingStatus("Модель анализирует задачу…") }
+                if (parsed.first.isNotEmpty()) {
+                    if (accumulated.isEmpty()) onThinkingStatus("Формирую ответ…")
+                    accumulated.append(parsed.first)
                 }
             }
         }
+        onThinkingStatus("Ответ готов")
         accumulated.toString().ifBlank { throw IllegalStateException("Модель вернула пустой ответ.") }
     }
 }
