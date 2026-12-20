@@ -265,7 +265,10 @@ private fun NovaApp(activity: ComponentActivity) {
                                                 val saved = autoRemember(prompt, memories)
                                                 if (saved != memories) { memories = saved; prefs.edit().putStringSet("nova_memories", saved.toSet()).apply() }
                                             } catch (e: Exception) {
-                                                if (busy) error = e.message ?: "Не удалось получить ответ."
+                                                if (busy) {
+                                                    error = e.message ?: "Не удалось получить ответ."
+                                                    persistMessages(messages.map { if (it.id == assistantId) it.copy(thinkingStatus = "Не удалось завершить", thinkingDone = true) else it })
+                                                }
                                             } finally { activeCall = null; requestJob = null; busy = false }
                                         }
                                     }
