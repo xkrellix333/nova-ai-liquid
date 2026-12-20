@@ -14,9 +14,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -142,7 +152,7 @@ private fun NovaApp(activity: ComponentActivity) {
     var requests by remember { mutableIntStateOf(prefs.getInt("usage_requests", 0)) }
     var usedTokens by remember { mutableIntStateOf(prefs.getInt("usage_tokens", 0)) }
     var memories by remember { mutableStateOf(prefs.getStringSet("nova_memories", emptySet())?.toList() ?: emptyList()) }
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    var drawerOpen by remember { mutableStateOf(false) }
     val scope = activity.lifecycleScope
     val listState = rememberLazyListState()
     val client = remember { OkHttpClient.Builder().callTimeout(180, TimeUnit.SECONDS).build() }
@@ -162,25 +172,18 @@ private fun NovaApp(activity: ComponentActivity) {
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) draft = (draft + "\\n[Файл: " + (uri.lastPathSegment?.substringAfterLast(":") ?: "документ") + "]").trim() }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel, primary = Purple, secondary = Cyan)) {
-        ModalNavigationDrawer(drawerState = drawerState, scrimColor = Color.Black.copy(alpha = .7f), drawerContent = {
-            ModalDrawerSheet(drawerContainerColor = Color(0xFF100C1B), modifier = Modifier.width(305.dp)) {
-                Sidebar(page, model, requests, usedTokens,
-                    onSelect = { page = it; scope.launch { drawerState.close() } },
-                    onNew = {
-                        currentChatId = 0L; prefs.edit().putLong("active_chat_id", 0L).apply()
-                        messages = emptyList(); error = null; page = "chat"
-                        scope.launch { drawerState.close() }
-                    })
-            }
-        }) {
         Box(Modifier.fillMaxSize().background(Ink)) {
+        Box(Modifier.fillMaxSize()) {
             WaveBackdrop()
             Column(Modifier.fillMaxSize()) {
-                Header(page, model, onMenu = { scope.launch { drawerState.open() } }, onNew = {
+                Header(page, model, onMenu = { drawerOpen = true }, onNew = {
                     currentChatId = 0L; prefs.edit().putLong("active_chat_id", 0L).apply()
                     messages = emptyList(); draft = ""; error = null; page = "chat"
                 })
-                AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "nova-page") { current ->
+                AnimatedContent(page, transitionSpec = {
+                    (fadeIn(animationSpec = tween(220)) + slideInVertically(animationSpec = tween(280)) { it / 18 } + scaleIn(initialScale = .985f, animationSpec = tween(280))) togetherWith
+                        (fadeOut(animationSpec = tween(150)) + slideOutVertically(animationSpec = tween(150)) { -it / 24 } + scaleOut(targetScale = .99f, animationSpec = tween(150)))
+                }, label = "nova-page") { current ->
                     when (current) {
                         "settings" -> SettingsPage(provider, model, apiKey,
                             onProvider = { p ->
@@ -278,6 +281,31 @@ private fun NovaApp(activity: ComponentActivity) {
                 onProvider = { p -> provider = p; model = p.defaultModel; apiKey = prefs.getString("key_" + p.name, "") ?: ""; prefs.edit().putString("provider", p.name).putString("model", model).apply() },
                 onChoose = { model = it; prefs.edit().putString("model", it).apply(); showModelPicker = false }, onClose = { showModelPicker = false })
         }
+        if (drawerOpen) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .68f)).clickable { drawerOpen = false })
+        }
+        AnimatedVisibility(
+            visible = drawerOpen,
+            enter = slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(340)) + fadeIn(animationSpec = tween(260)),
+            exit = slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(260)) + fadeOut(animationSpec = tween(180)),
+            modifier = Modifier.align(Alignment.CenterStart)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxHeight().width(305.dp).padding(end = 7.dp),
+                shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+                color = Color(0xFF100C1B),
+                tonalElevation = 12.dp,
+                shadowElevation = 18.dp
+            ) {
+                Sidebar(page, model, requests, usedTokens,
+                    onSelect = { page = it; drawerOpen = false },
+                    onNew = {
+                        currentChatId = 0L; prefs.edit().putLong("active_chat_id", 0L).apply()
+                        messages = emptyList(); error = null; page = "chat"; draft = ""
+                        drawerOpen = false
+                    })
+            }
+        }
         }
     }
     LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length, busy) {
@@ -327,8 +355,11 @@ private fun Sidebar(page:String,model:String,requests:Int,tokens:Int,onSelect:(S
 
 @Composable
 private fun DrawerItem(key:String,label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,page:String,onSelect:(String)->Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if(page==key)Color(0xFF2A1B42) else Color.Transparent).clickable{onSelect(key)}.padding(horizontal=13.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
-        Icon(icon,null,tint=if(page==key)Lilac else Muted); Spacer(Modifier.width(13.dp)); Text(label,color=if(page==key)Color.White else Color(0xFFD0C9DC),fontSize=14.sp)
+    val selected = page == key
+    val tileColor by animateColorAsState(if (selected) Color(0xFF35204F) else Color.Transparent, animationSpec = tween(220), label = "drawer-item-color")
+    val iconColor by animateColorAsState(if (selected) Lilac else Muted, animationSpec = tween(220), label = "drawer-icon-color")
+    Row(Modifier.fillMaxWidth().animateContentSize().clip(RoundedCornerShape(14.dp)).background(tileColor).clickable { onSelect(key) }.padding(horizontal=13.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
+        Icon(icon,null,tint=iconColor); Spacer(Modifier.width(13.dp)); Text(label,color=if(selected)Color.White else Color(0xFFD0C9DC),fontSize=14.sp)
     }
 }
 
