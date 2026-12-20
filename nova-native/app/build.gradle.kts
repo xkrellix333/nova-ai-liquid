@@ -10,8 +10,8 @@ android {
         applicationId = "com.xkrellix.nova"
         minSdk = 26
         targetSdk = 35
-        versionCode = 205
-        versionName = "2.0.5"
+        versionCode = 206
+        versionName = "2.0.6"
     }
     signingConfigs {
         create("novaPreview") {
