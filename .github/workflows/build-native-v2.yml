@@ -62,7 +62,7 @@ jobs:
           APK=nova-native/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           BADGING=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")
-          echo "$BADGING" | grep -F "package: name='com.xkrellix.nova.preview' versionCode='204' versionName='2.0.5'"
+          echo "$BADGING" | grep -F "package: name='com.xkrellix.nova.preview' versionCode='205' versionName='2.0.5'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
 
